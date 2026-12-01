@@ -4,6 +4,8 @@
   // 当前页高亮
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   document.querySelectorAll('.site-header nav a').forEach((a) => {
+    // 纯 hash 链接（如 #download）不是独立页面，不能标成当前页
+    if ((a.getAttribute('href') || '').includes('#')) return;
     const href = new URL(a.href, window.location.origin).pathname.replace(/\/+$/, '') || '/';
     if (href === path) a.setAttribute('aria-current', 'page');
   });
@@ -11,15 +13,22 @@
   const versionEl = document.getElementById('releaseVersion');
   const githubLink = document.getElementById('githubDownload');
   if (versionEl) {
-    fetch(API_BASE + '/api/manifest', { headers: { Accept: 'application/json' } })
+    const manifestController = typeof AbortController === 'function' ? new AbortController() : null;
+    const manifestTimer = manifestController
+      ? window.setTimeout(() => manifestController.abort(), 8000)
+      : 0;
+    const manifestOptions = { headers: { Accept: 'application/json' } };
+    if (manifestController) manifestOptions.signal = manifestController.signal;
+    fetch(API_BASE + '/api/manifest', manifestOptions)
       .then((res) => res.ok ? res.json() : null)
       .then((data) => {
         const android = data?.android;
-        if (!android?.version_code) return;
+        if (!android?.version_code || !android.version_name) return;
         versionEl.textContent = 'v' + android.version_name;
         if (githubLink && android.download_url) githubLink.href = android.download_url;
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => window.clearTimeout(manifestTimer));
   }
 
   const form = document.querySelector('[data-lookup]');
@@ -29,6 +38,7 @@
   const input = form.querySelector('input');
   const button = form.querySelector('button');
   const result = document.getElementById('lookupResult');
+  if (!input || !button || !result) return;
   const params = new URLSearchParams(window.location.search);
   const idParam = params.get('id') || '';
   let recordType = kind === 'user' ? 'user' : (params.get('type') === 'checkin' ? 'checkin' : 'trip');
@@ -49,7 +59,9 @@
   }
 
   function fmtCheckinDate(value, precision) {
-    if (!value || Number(precision) === 3) return '时间不详';
+    if (value == null || value === '' || precision == null || Number(precision) === 3) {
+      return '时间不详';
+    }
     const d = new Date(Number(value));
     if (!Number.isFinite(d.getTime())) return '时间不详';
     // 与 App 一致：记录是 UTC 毫秒，展示按设备本地时区取年月日
@@ -63,16 +75,16 @@
 
   function escapeHtml(value) {
     return String(value)
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;')
-      .replaceAll("'", '&#039;');
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
   }
 
   function rowsToHtml(rows) {
     return rows
-      .map(([k, v]) => '<div class="row"><span>' + k + '</span><strong>' + escapeHtml(v) + '</strong></div>')
+      .map(([k, v]) => '<div class="row"><span>' + escapeHtml(k) + '</span><strong>' + escapeHtml(v) + '</strong></div>')
       .join('');
   }
 
@@ -94,7 +106,7 @@
     let items = [];
     try {
       const timeline = typeof trip?.timeline === 'string' ? JSON.parse(trip.timeline) : trip?.timeline;
-      items = timeline?.items || [];
+      items = Array.isArray(timeline?.items) ? timeline.items : [];
       cities = items.filter((x) => x.type === 'visit').map((x) => x.text).filter(Boolean)
         .filter((v, i, list) => list.indexOf(v) === i);
     } catch { /* 忽略时间线解析失败 */ }
@@ -139,15 +151,17 @@
 
   async function lookup(id) {
     const seq = ++lookupSeq;
+    const requestType = recordType;
     if (lookupAbort) lookupAbort.abort();
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     lookupAbort = controller;
     const timer = controller ? window.setTimeout(() => controller.abort(), 10000) : 0;
-    const pathName = recordType === 'user'
+    const pathName = requestType === 'user'
       ? 'users'
-      : (recordType === 'checkin' ? 'checkins' : 'trips');
+      : (requestType === 'checkin' ? 'checkins' : 'trips');
     const url = API_BASE + '/api/' + pathName + '/' + encodeURIComponent(id);
     button.disabled = true;
+    input.disabled = true;
     show('empty', '查询中…');
     try {
       const options = { headers: { Accept: 'application/json' } };
@@ -161,9 +175,9 @@
       }
       const data = await res.json();
       if (seq !== lookupSeq) return;
-      const html = recordType === 'user'
+      const html = requestType === 'user'
         ? renderUser(data)
-        : (recordType === 'checkin' ? renderCheckin(data) : renderTrip(data));
+        : (requestType === 'checkin' ? renderCheckin(data) : renderTrip(data));
       show('result', '<div class="result-card">' + html + '</div>');
     } catch (error) {
       if (seq !== lookupSeq) return;
@@ -172,7 +186,11 @@
         : '查询服务暂不可用，请稍后重试。');
     } finally {
       window.clearTimeout(timer);
-      if (seq === lookupSeq) button.disabled = false;
+      if (seq === lookupSeq) {
+        button.disabled = false;
+        input.disabled = false;
+        lookupAbort = null;
+      }
     }
   }
 
@@ -181,7 +199,7 @@
   const help = document.getElementById('lookupHelp');
 
   function setType(type, updateUrl = true) {
-    recordType = type === 'checkin' ? 'checkin' : 'trip';
+    recordType = type === 'user' ? 'user' : (type === 'checkin' ? 'checkin' : 'trip');
     tabs.forEach((tab) => {
       const active = tab.dataset.recordType === recordType;
       tab.classList.toggle('active', active);
@@ -221,6 +239,8 @@
     const target = tabs[next];
     setType(target.dataset.recordType);
     target.focus();
+    const id = input.value.trim();
+    if (id) lookup(id);
   }));
 
   form.addEventListener('submit', (event) => {

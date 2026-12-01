@@ -7,31 +7,32 @@
   <meta name="description" content="City Footprint 用户查询。">
   <meta name="theme-color" content="#0891b2">
   <link rel="icon" type="image/webp" href="/favicon.webp">
-  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/site.css?v=2.4.6">
 </head>
 <body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <a class="brand" href="/" aria-label="City Footprint 首页">
-      <img src="/favicon.webp" alt="">
+      <img src="/favicon.webp" alt="" width="34" height="34">
       <span>City Footprint</span>
     </a>
     <nav aria-label="主导航">
-      <a href="/map">
+      <a href="/map" aria-label="行程地图">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 18-6 3V6l6-3 6 3 6-3v15l-6 3-6-3Z"/><path d="M9 3v15M15 6v15"/></svg>
         <span>行程地图</span>
       </a>
-      <a href="/user" aria-current="page">
+      <a href="/user" aria-label="用户查询" aria-current="page">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>
         <span>用户查询</span>
       </a>
-      <a href="/trip">
+      <a href="/trip" aria-label="行程查询">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16v11H4z"/><path d="M8 7V4h8v3M8 12h8"/></svg>
         <span>行程查询</span>
       </a>
     </nav>
   </header>
 
-  <main class="lookup-page">
+  <main id="main" class="lookup-page">
     <p class="lookup-kicker">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>
       用户查询
@@ -58,14 +59,14 @@
     <div class="wrap footer-inner">
       <span>City Footprint</span>
       <div class="footer-links">
-        <a href="/map">行程地图</a>
-        <a href="/user">用户查询</a>
-        <a href="/trip">行程查询</a>
+        <a href="/map" aria-label="行程地图">行程地图</a>
+        <a href="/user" aria-label="用户查询">用户查询</a>
+        <a href="/trip" aria-label="行程查询">行程查询</a>
         <a href="/legal/terms">用户协议</a>
         <a href="/legal/disclaimer">免责声明</a>
       </div>
     </div>
   </footer>
-  <script src="/site.js?v=2.4.5"></script>
+  <script src="/site.js?v=2.4.6"></script>
 </body>
 </html>

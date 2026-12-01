@@ -8,31 +8,32 @@
   <meta name="theme-color" content="#0891b2">
   <link rel="icon" type="image/webp" href="/favicon.webp">
   <link rel="stylesheet" href="/vendor/leaflet.css">
-  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/site.css?v=2.4.6">
 </head>
 <body class="map-page">
+  <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <a class="brand" href="/" aria-label="City Footprint 首页">
-      <img src="/favicon.webp" alt="">
+      <img src="/favicon.webp" alt="" width="34" height="34">
       <span>City Footprint</span>
     </a>
     <nav aria-label="主导航">
-      <a href="/map" aria-current="page">
+      <a href="/map" aria-label="行程地图" aria-current="page">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 18-6 3V6l6-3 6 3 6-3v15l-6 3-6-3Z"/><path d="M9 3v15M15 6v15"/></svg>
         <span>行程地图</span>
       </a>
-      <a href="/user">
+      <a href="/user" aria-label="用户查询">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>
         <span>用户查询</span>
       </a>
-      <a href="/trip">
+      <a href="/trip" aria-label="行程查询">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16v11H4z"/><path d="M8 7V4h8v3M8 12h8"/></svg>
         <span>行程查询</span>
       </a>
     </nav>
   </header>
 
-  <main class="map-page-main">
+  <main id="main" class="map-page-main">
     <div id="footprintMap" class="map-canvas-full" aria-label="公开行程地图"></div>
     <div id="mapNotice" class="map-notice" hidden></div>
     <div class="map-legal-links">
@@ -293,6 +294,6 @@
     }
     loadMap();
   </script>
-  <script src="/site.js?v=2.4.5"></script>
+  <script src="/site.js?v=2.4.6"></script>
 </body>
 </html>

@@ -1,10 +1,13 @@
 (function () {
   'use strict';
   var sections = Array.prototype.slice.call(document.querySelectorAll('main > .hero, main > .section'));
-  if (sections.length < 2) return;
+  if (sections.length < 2) {
+    document.documentElement.classList.remove('snap-home');
+    return;
+  }
   var header = document.querySelector('.site-header');
   var footer = document.querySelector('.site-footer');
-  var media = window.matchMedia('(min-width: 0px)');
+  var media = window.matchMedia('(min-width: 1024px)');
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   var current = 0;
   var accumulated = 0;
@@ -102,6 +105,7 @@
   function onKeyDown(event) {
     if (!enabled()) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target.closest('a,button,input,textarea,select,[contenteditable]')) return;
     if (['ArrowDown', 'PageDown', ' '].indexOf(event.key) >= 0) {
       if (canScrollWithin(1)) return;
       event.preventDefault(); goTo(current + 1);
@@ -121,9 +125,9 @@
   window.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('scrollend', finishNavigation, { passive: true });
-  media.addEventListener('change', function () { setSnap(enabled()); });
-  reduced.addEventListener('change', function () { setSnap(enabled()); });
+  if ('onscrollend' in window) {
+    window.addEventListener('scrollend', finishNavigation, { passive: true });
+  }
   var signature = document.querySelector('.home-hero object');
   var signatureTimer = 0;
   var signatureReloads = 0;
@@ -156,10 +160,25 @@
   }
 
   if (signature) {
-    signature.addEventListener('load', scheduleSignature);
+    signature.addEventListener('load', function () {
+      signatureReloads = 0;
+      scheduleSignature();
+    });
     scheduleSignature();
   }
-  reduced.addEventListener('change', scheduleSignature);
+  if (reduced.addEventListener) {
+    reduced.addEventListener('change', scheduleSignature);
+  } else if (reduced.addListener) {
+    reduced.addListener(scheduleSignature);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      window.clearInterval(signatureTimer);
+      signatureTimer = 0;
+    } else {
+      scheduleSignature();
+    }
+  });
 
   // 图片进入视口时轻微上浮 + 淡入；卡片堆叠时逐张滑入。
   var phoneFrames = Array.prototype.slice.call(document.querySelectorAll('.phone-frame'));
@@ -180,6 +199,10 @@
       stack.classList.add('reveal-ready');
       revealObserver.observe(stack);
     });
+    // 兜底：观察器不回调时，3 秒后也把内容显示出来
+    window.setTimeout(function () {
+      phoneFrames.forEach(function (frame) { frame.classList.add('is-visible'); });
+    }, 3000);
   }
 
   // 子页面内容跟随滚动从上方落下，滚动位置决定进度，不做一次性播放。
@@ -214,6 +237,6 @@
   window.addEventListener('resize', queueEntrance);
   updateEntrance();
 
-  setSnap(enabled());
+  setSnap(true);
   current = nearestSection();
 })();
