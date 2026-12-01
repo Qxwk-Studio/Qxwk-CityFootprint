@@ -70,16 +70,6 @@
     if (event.deltaMode === 2) return event.deltaY * window.innerHeight;
     return event.deltaY;
   }
-  function canScrollWithin(direction) {
-    var el = sections[current] || sections[0];
-    if (!el) return false;
-    var over = el.scrollHeight - el.clientHeight;
-    if (over <= 4) return false;
-    var top = Math.max(0, el.offsetTop - headerHeight());
-    return direction > 0
-      ? window.scrollY < top + over - 2
-      : window.scrollY > top + 2;
-  }
   function onWheel(event) {
     if (!enabled()) return;
     if (event.ctrlKey) return;
@@ -93,7 +83,8 @@
     }, 220);
     if (performance.now() < animationLockUntil) return;
     accumulated += normalizeDelta(event);
-    if (gestureLocked || Math.abs(accumulated) < 24) return;
+    // 触控板/高分辨率滚轮的单次 delta 很小，阈值降到 8 避免“前几下没反应”
+    if (gestureLocked || Math.abs(accumulated) < 8) return;
     var direction = accumulated > 0 ? 1 : -1;
     accumulated = 0;
     gestureLocked = true;
@@ -107,10 +98,8 @@
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target.closest('a,button,input,textarea,select,[contenteditable]')) return;
     if (['ArrowDown', 'PageDown', ' '].indexOf(event.key) >= 0) {
-      if (canScrollWithin(1)) return;
       event.preventDefault(); goTo(current + 1);
     } else if (['ArrowUp', 'PageUp'].indexOf(event.key) >= 0) {
-      if (canScrollWithin(-1)) return;
       event.preventDefault(); goTo(current - 1);
     } else if (event.key === 'Home') {
       event.preventDefault(); goTo(0);
@@ -122,6 +111,71 @@
     if (navigationTarget >= 0) return;
     current = nearestSection();
   }
+
+  // 小屏：把每节内容按可用宽高等比缩小，保证整节完整可见（zoom 会参与布局）
+  function fitSections() {
+    var mobile = window.innerWidth < 1024;
+    var availHeight = Math.max(240, window.innerHeight - headerHeight() - 8);
+    var availWidth = Math.max(240, window.innerWidth - 16);
+    sections.forEach(function (section) {
+      var inner = section.querySelector('.home-hero-inner')
+        || section.querySelector('.wrap')
+        || section.firstElementChild
+        || section;
+      inner.style.zoom = '';
+      if (!mobile) return;
+      var naturalHeight = inner.offsetHeight || 1;
+      var naturalWidth = inner.offsetWidth || 1;
+      // 节自身还有上下 padding，缩放目标是「可用高度 - padding」
+      var sectionStyle = window.getComputedStyle(section);
+      var padding = (parseFloat(sectionStyle.paddingTop) || 0)
+        + (parseFloat(sectionStyle.paddingBottom) || 0);
+      var targetHeight = Math.max(160, availHeight - padding);
+      var scale = Math.min(1, targetHeight / naturalHeight, availWidth / naturalWidth);
+      if (scale < 0.999) inner.style.zoom = String(scale);
+    });
+  }
+
+  // 触屏：只做整页翻页，不允许节内自由滚动（与滚轮策略一致）
+  var touchStartX = 0;
+  var touchStartY = 0;
+  var touchTracking = false;
+
+  function onTouchStart(event) {
+    if (event.touches.length !== 1) { touchTracking = false; return; }
+    var target = event.target;
+    if (target.closest && target.closest('a,button,input,textarea,select,[contenteditable]')) {
+      touchTracking = false;
+      return;
+    }
+    touchTracking = true;
+    touchStartX = event.touches[0].clientX;
+    touchStartY = event.touches[0].clientY;
+  }
+
+  function onTouchMove(event) {
+    if (!touchTracking || event.touches.length !== 1) return;
+    var dy = event.touches[0].clientY - touchStartY;
+    var dx = event.touches[0].clientX - touchStartX;
+    if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 6) event.preventDefault();
+  }
+
+  function onTouchEnd(event) {
+    if (!touchTracking) return;
+    touchTracking = false;
+    var touch = event.changedTouches[0];
+    var dy = touch.clientY - touchStartY;
+    var dx = touch.clientX - touchStartX;
+    if (Math.abs(dy) < 30 || Math.abs(dy) <= Math.abs(dx)) return;
+    var direction = dy < 0 ? 1 : -1;
+    if (direction > 0 && current === sections.length - 1) { goFooter(); return; }
+    if (direction < 0 && current === 0) return;
+    goTo(current + direction);
+  }
+
+  window.addEventListener('touchstart', onTouchStart, { passive: true });
+  window.addEventListener('touchmove', onTouchMove, { passive: false });
+  window.addEventListener('touchend', onTouchEnd, { passive: true });
   window.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('scroll', onScroll, { passive: true });
@@ -236,6 +290,10 @@
   window.addEventListener('scroll', queueEntrance, { passive: true });
   window.addEventListener('resize', queueEntrance);
   updateEntrance();
+
+  fitSections();
+  window.addEventListener('resize', fitSections);
+  window.addEventListener('load', fitSections);
 
   setSnap(true);
   current = nearestSection();
