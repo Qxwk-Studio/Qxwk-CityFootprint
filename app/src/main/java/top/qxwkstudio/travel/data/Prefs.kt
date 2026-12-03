@@ -62,6 +62,9 @@ object Prefs {
     /** 官方示例服务器；下拉菜单里固定排第一。 */
     const val EXAMPLE_SYNC_SERVER = "https://api.travel.qxwkstudio.top"
     private const val KEY_LEGAL_ACCEPTED = "legal_accepted"
+    private const val KEY_MAP_LAT = "map_camera_lat"
+    private const val KEY_MAP_LNG = "map_camera_lng"
+    private const val KEY_MAP_ZOOM = "map_camera_zoom"
     const val DEFAULT_SYNC_SERVER = ""
 
     @Volatile private var appearanceValue = Appearance.SYSTEM
@@ -193,6 +196,28 @@ object Prefs {
         legalAcceptedValue = true
         context.applicationContext.getSharedPreferences(SP_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_LEGAL_ACCEPTED, true).commit()
+    }
+
+    /** 地图镜头。换主题会 recreate Activity，MapView 的状态不保证恢复，靠这里兜底。 */
+    data class MapCamera(val latitude: Double, val longitude: Double, val zoom: Double)
+
+    fun mapCamera(): MapCamera? {
+        val sp = appContext.getSharedPreferences(SP_NAME, Context.MODE_PRIVATE)
+        if (!sp.contains(KEY_MAP_LAT) || !sp.contains(KEY_MAP_LNG)) return null
+        return MapCamera(
+            sp.getFloat(KEY_MAP_LAT, 0f).toDouble(),
+            sp.getFloat(KEY_MAP_LNG, 0f).toDouble(),
+            sp.getFloat(KEY_MAP_ZOOM, 3.2f).toDouble(),
+        )
+    }
+
+    fun saveMapCamera(context: Context, latitude: Double, longitude: Double, zoom: Double) {
+        context.applicationContext.getSharedPreferences(SP_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_MAP_LAT, latitude.toFloat())
+            .putFloat(KEY_MAP_LNG, longitude.toFloat())
+            .putFloat(KEY_MAP_ZOOM, zoom.toFloat())
+            .apply()
     }
 
     fun saveSyncServer(context: Context, server: String) {
