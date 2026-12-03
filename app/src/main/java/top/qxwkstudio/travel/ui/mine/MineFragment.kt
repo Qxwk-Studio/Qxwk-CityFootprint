@@ -293,7 +293,15 @@ class MineFragment : Fragment() {
     private fun showOpenSource() {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.mine_open_source)
-            .setMessage(R.string.mine_open_source_body)
+            .setMessage(
+                "· MapLibre Native (BSD-2-Clause)\n" +
+                    "· OpenStreetMap data (ODbL)\n" +
+                    "· Protomaps (ODbL)\n" +
+                    "· Material Icons (Apache-2.0)\n" +
+                    "· Ma Shan Zheng (SIL OFL 1.1)\n" +
+                    "· AndroidX / Material Components (Apache-2.0)\n" +
+                    "· Kotlin / kotlinx.serialization / Room (Apache-2.0)",
+            )
             .setPositiveButton(R.string.common_confirm, null)
             .show()
     }
