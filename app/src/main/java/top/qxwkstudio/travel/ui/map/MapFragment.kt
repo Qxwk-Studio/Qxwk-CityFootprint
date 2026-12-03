@@ -133,7 +133,6 @@ class MapFragment : Fragment() {
     }
 
     override fun onPause() {
-        map?.let { rememberCamera(it) }
         hideCityPanel()
         // 与 onResume 的 `if (!isHidden)` 配对：隐藏的 tab 在 onHiddenChanged 里已经 pause 过，
         // 这里再 pause 一次会让 MapView 的内部计数错位
@@ -232,39 +231,6 @@ class MapFragment : Fragment() {
         }
     }
 
-    private fun restoreCamera(mapLibre: MapLibreMap) {
-        val saved = Prefs.mapCamera()
-        if (saved != null) {
-            mapLibre.cameraPosition = CameraPosition.Builder()
-                .target(LatLng(saved.latitude, saved.longitude))
-                .zoom(saved.zoom)
-                .build()
-            return
-        }
-        val target = mapLibre.cameraPosition.target
-        if (target == null || (target.latitude == 0.0 && target.longitude == 0.0)) {
-            mapLibre.cameraPosition = CameraPosition.Builder()
-                .target(LatLng(35.0, 105.0))
-                .zoom(3.2)
-                .build()
-        }
-    }
-
-    private fun nudgeCameraIfLost(mapLibre: MapLibreMap) {
-        val target = mapLibre.cameraPosition.target
-        if (target == null || (target.latitude == 0.0 && target.longitude == 0.0)) {
-            restoreCamera(mapLibre)
-        }
-    }
-
-    private fun rememberCamera(mapLibre: MapLibreMap) {
-        val position = mapLibre.cameraPosition
-        val target = position.target ?: return
-        // 不把 (0,0) 这种失败状态写进去
-        if (target.latitude == 0.0 && target.longitude == 0.0) return
-        Prefs.saveMapCamera(requireContext(), target.latitude, target.longitude, position.zoom)
-    }
-
     private fun setupMap(path: String) {
         mapView.getMapAsync { mapLibre ->
             map = mapLibre
@@ -277,10 +243,12 @@ class MapFragment : Fragment() {
             // 不再请求超过数据范围的瓦片。
             mapLibre.setMaxZoomPreference(6.0)
             mapLibre.setLatLngBoundsForCameraTarget(LatLngBounds.from(53.6, 135.1, 3.8, 73.5))
-            // recreate（换主题）后 MapView 未必能恢复镜头，可能停在 (0,0)。
-            // 优先用上次记住的镜头，没有记录再给全国视野。
-            restoreCamera(mapLibre)
-            mapLibre.addOnCameraIdleListener { rememberCamera(mapLibre) }
+            // 每次进入都回到全国视野，不保存、不恢复上次镜头。
+            // 换主题会 recreate，这里也保证不会落在 (0,0)。
+            mapLibre.cameraPosition = CameraPosition.Builder()
+                .target(LatLng(35.0, 105.0))
+                .zoom(3.2)
+                .build()
             // 关掉 MapLibre 自带的 (i) 署名按钮：版权信息统一放在「我的 → 开源项目与许可」，
             // 地图页本身不再压两块小字（左下角的 © OpenStreetMap 也一起移走了）。
             mapLibre.uiSettings.isAttributionEnabled = false
@@ -319,8 +287,6 @@ class MapFragment : Fragment() {
                         org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor(0xFFFFFFFF.toInt()),
                     )
                 )
-                // style 载入后如果镜头还是 (0,0)（recreate 丢状态），再补一次
-                nudgeCameraIfLost(mapLibre)
                 binding.cityLabels.attach(mapLibre)
                 mapLibre.addOnCameraMoveListener { binding.cityLabels.invalidate() }
                 _binding?.mapCover?.visibility = View.GONE
