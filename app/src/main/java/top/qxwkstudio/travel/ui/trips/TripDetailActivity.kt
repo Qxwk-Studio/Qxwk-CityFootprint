@@ -280,7 +280,7 @@ class TripDetailActivity : LocalizedActivity() {
                 setPadding(dp(4), 0, dp(4), 0)
             })
             header.addView(TextView(this).apply {
-                text = segment.province
+                text = CityStore.provinceDisplay(this@TripDetailActivity, segment.province)
                 textSize = 11f
                 setTextColor(getColor(R.color.text_tertiary))
             })
@@ -288,9 +288,12 @@ class TripDetailActivity : LocalizedActivity() {
         val cost = segment.events.sumOf { it.costCents ?: 0 }
         if (cost > 0) header.addView(costBadge(cost))
         header.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
-        // 40dp 尾部：保持与打卡列表卡片同高，首访徽章靠右
+        // 尾部：没有首访时保留 44dp 占位以对齐打卡列表卡片；有首访时按文字宽度展开
         header.addView(android.widget.FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(40))
+            layoutParams = LinearLayout.LayoutParams(
+                if (firstVisit) ViewGroup.LayoutParams.WRAP_CONTENT else dp(44),
+                dp(40),
+            )
             if (firstVisit) addView(firstVisitChip(), android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -476,6 +479,8 @@ class TripDetailActivity : LocalizedActivity() {
         setTextColor(getColor(R.color.first_visit))
         setBackgroundResource(R.drawable.bg_first_visit)
         setPadding(dp(7), dp(2), dp(7), dp(2))
+        isSingleLine = true
+        maxLines = 1
     }
 
     private fun costBadge(cents: Int): TextView = TextView(this).apply {

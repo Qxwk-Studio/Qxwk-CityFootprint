@@ -251,6 +251,25 @@ class CheckinEditActivity : LocalizedActivity() {
 
     private val years: List<Int> = (Calendar.getInstance().get(Calendar.YEAR) downTo 2000).toList()
 
+    private fun isEnglish(): Boolean = resources.configuration.locales[0].language == "en"
+
+    private fun monthLabels(): List<String> {
+        if (!isEnglish()) return (1..12).map { getString(R.string.checkin_month, it) }
+        return java.text.DateFormatSymbols(java.util.Locale.ENGLISH).months.take(12)
+    }
+
+    private fun dayLabel(day: Int): String {
+        if (!isEnglish()) return getString(R.string.checkin_day, day)
+        val suffix = when {
+            day % 100 in 11..13 -> "th"
+            day % 10 == 1 -> "st"
+            day % 10 == 2 -> "nd"
+            day % 10 == 3 -> "rd"
+            else -> "th"
+        }
+        return "$day$suffix"
+    }
+
     private fun setupDateSpinners() {
         val b = binding
         b.spinYear.adapter = ArrayAdapter(
@@ -260,11 +279,11 @@ class CheckinEditActivity : LocalizedActivity() {
         // 不再有「记不清了」开关。
         b.spinMonth.adapter = ArrayAdapter(
             this, R.layout.item_spinner_date,
-            listOf(getString(R.string.checkin_month_year_only)) + (1..12).map { getString(R.string.checkin_month, it) },
+            listOf(getString(R.string.checkin_month_year_only)) + monthLabels(),
         )
         b.spinDay.adapter = ArrayAdapter(
             this, R.layout.item_spinner_date,
-            listOf(getString(R.string.checkin_day_unknown)) + (1..31).map { getString(R.string.checkin_day, it) },
+            listOf(getString(R.string.checkin_day_unknown)) + (1..31).map { dayLabel(it) },
         )
         val now = Calendar.getInstance()
         b.spinYear.setSelection(years.indexOf(now.get(Calendar.YEAR)).coerceAtLeast(0), false)

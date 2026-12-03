@@ -113,4 +113,34 @@
     <string name="trips_selection_delete_phrase">我确定删除所选内容</string>
     <string name="trips_selection_deleted">已删除所选内容</string>
     <string name="checkin_err_deleted">这条打卡已被删除，无法保存</string>
+
+    <string name="menu_guide">功能介绍</string>
+
+
+    <string name="guide_intro">下面按顺序介绍「打卡」和「足迹」。示例卡片是行程页标准卡片的静态复制，只用于说明，点按不会打开记录。</string>
+    <string name="guide_checkin_title">打卡</string>
+    <string name="guide_checkin_desc">打卡记录某一天到过哪座城市。\n1. 在首页点「+」，选择「新建打卡」；\n2. 城市和日期必填，日期可选年 / 月 / 日精度；\n3. 评分 1–10 分、花费、停留天数、同行人、照片、备注按需填写；\n4. 保存后在行程页「打卡」分栏查看；\n5. 手动打卡可以编辑、删除或分享。</string>
+    <string name="guide_checkin_sample_city">北京</string>
+    <string name="guide_checkin_sample_province">北京</string>
+    <string name="guide_checkin_sample_companion">朋友</string>
+    <string name="guide_checkin_sample_rating">9 分</string>
+    <string name="guide_checkin_sample_meta">2026-07-21</string>
+    <string name="guide_checkin_sample_amount">¥325</string>
+    <string name="guide_checkin_tip">足迹时间线里的到访城市会自动生成关联打卡，这类打卡只读，只能查看和分享；要修改请编辑所属足迹。</string>
+    <string name="guide_trip_title">足迹</string>
+    <string name="guide_trip_desc">一条足迹是一趟旅行，可以跨多天。\n1. 在首页点「+」，选择「新建足迹」；\n2. 填标题和起止日期，再在时间线里添加事件；\n3. 事件类型有城市、活动、交通、地点，均可带时间、花费和照片；\n4. 保存后花费自动汇总，城市记录会生成关联打卡。</string>
+    <string name="guide_trip_sample_title">广东之旅</string>
+    <string name="guide_trip_sample_amount">¥1145</string>
+    <string name="guide_trip_sample_meta">广州 · 江门 · 深圳</string>
+    <string name="guide_trip_sample_counts">3 城 · 5 项</string>
+    <string name="guide_trip_sample_date">2026-07-21</string>
+    <string name="guide_trip_tip">调整城市顺序或事件时间后，关联打卡会按新的城市段重算；删除足迹会同时删除关联打卡。</string>
+    <string name="guide_compare">只记「某天到过哪」用打卡；记录整趟行程、多天时间线和总花费用足迹。统计、成就与地图点亮都基于这两类记录。</string>
+    <string name="guide_attribution_title">金额与城市归属</string>
+    <string name="guide_attribution_desc">1. 时间线按「城市」分段：城市记录之后、下一条城市记录之前的活动 / 交通 / 地点，都归到这座城市的城市段。\n2. 城市段花销 = 段内所有事件花费之和；停留天数 = 段内最早到最晚事件的日期差 +1（含首尾）。\n3. 每条城市记录会生成一条关联打卡：打卡时间取该城市段第一条事件的时刻，评分 / 同行人 / 照片 / 备注取城市记录本身。\n4. 足迹总花费 = 所有活动 / 交通 / 地点花费之和；第一个城市之前的事件不属于任何城市，只计入足迹总额。</string>
+    <string name="guide_faq_title">常见问题</string>
+    <string name="guide_faq_desc">Q：改足迹会影响打卡吗？\nA：会。调整城市顺序或事件时间后，关联打卡会按新的城市段重算；手动打卡不受影响。\n\nQ：为什么有些打卡不能编辑？\nA：它们是足迹自动生成的关联打卡，只能查看和分享；要改请编辑所属足迹。\n\nQ：删除足迹后打卡还在吗？\nA：关联打卡会一起删除；手动打卡独立保留。</string>
+    <string name="trips_empty_guide_hint">，点击查看</string>
+    <string name="trips_empty_guide_link">功能介绍</string>
+    <string name="guide_checkin_sample_days">7 天</string>
 </resources>

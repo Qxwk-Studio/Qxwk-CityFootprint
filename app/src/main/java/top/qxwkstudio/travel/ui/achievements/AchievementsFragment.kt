@@ -395,9 +395,9 @@ class AchievementsFragment : Fragment() {
         "days_10" to R.drawable.ic_calendar,
         "days_30" to R.drawable.ic_calendar,
         "rating_8" to R.drawable.ic_star,
-        "rated_8_10" to R.drawable.ic_star_half,
+        "rated_8_10" to R.drawable.ic_star,
         "rating_low_1" to R.drawable.ic_star_outline,
-        "rated_low_10" to R.drawable.ic_trending,
+        "rated_low_10" to R.drawable.ic_star_outline,
         // 城市打卡
         "city_beijing" to R.drawable.ic_palace,
         "city_shijiazhuang" to R.drawable.ic_food,

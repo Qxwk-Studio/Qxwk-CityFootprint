@@ -9,7 +9,12 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextUtils
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextPaint
 import android.text.TextWatcher
+import android.text.method.LinkMovementMethod
+import android.text.style.ClickableSpan
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -402,11 +407,45 @@ class TripsFragment : Fragment() {
     }
 
     private fun emptyView(searching: Boolean): View = TextView(requireContext()).apply {
-        setText(if (searching) R.string.trips_search_empty else R.string.trips_empty)
         gravity = Gravity.CENTER
         textSize = 13f
         setTextColor(ContextCompat.getColor(context, R.color.text_tertiary))
         setPadding(dp(16), dp(32), dp(16), dp(32))
+        if (searching) {
+            setText(R.string.trips_search_empty)
+            return@apply
+        }
+        // 非搜索空态：后面追加可点的「功能介绍」
+        val hint = getString(R.string.trips_empty_guide_hint)
+        val link = getString(R.string.trips_empty_guide_link)
+        val full = getString(R.string.trips_empty) + hint + link
+        val spannable = SpannableString(full)
+        val start = full.lastIndexOf(link)
+        if (start >= 0) {
+            spannable.setSpan(
+                object : ClickableSpan() {
+                    override fun onClick(widget: View) {
+                        startActivity(
+                            android.content.Intent(
+                                requireContext(),
+                                GuideActivity::class.java,
+                            ),
+                        )
+                    }
+
+                    override fun updateDrawState(ds: TextPaint) {
+                        ds.color = Palette.accent(requireContext())
+                        ds.isUnderlineText = true
+                    }
+                },
+                start,
+                start + link.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
+        text = spannable
+        movementMethod = LinkMovementMethod.getInstance()
+        highlightColor = android.graphics.Color.TRANSPARENT
     }
 
     private fun loadMoreButton(target: Segment, page: Page): View {
@@ -758,6 +797,8 @@ class TripsFragment : Fragment() {
         setTextColor(ContextCompat.getColor(context, R.color.first_visit))
         setBackgroundResource(R.drawable.bg_first_visit)
         setPadding(dp(7), dp(2), dp(7), dp(2))
+        isSingleLine = true
+        maxLines = 1
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
