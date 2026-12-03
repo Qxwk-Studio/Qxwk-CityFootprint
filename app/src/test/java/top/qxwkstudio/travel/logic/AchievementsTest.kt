@@ -10,7 +10,7 @@ import org.junit.Test
  * 成就定义与判定。
  *
  * 重点钉三件事：
- *  1. **88 条、code 不重复** —— code 进数据库当主键，重复就等于两条成就互相覆盖；
+ *  1. **104 条、code 不重复** —— code 进数据库当主键，重复就等于两条成就互相覆盖；
  *  2. **回溯解锁日期** —— 重装/导入后重算，日期必须是当初那条打卡的时间，不是「现在」；
  *  3. **进度与目标** —— 进度条的分母来自规则本身，不能出现 200/100 这种读数。
  */
@@ -19,7 +19,7 @@ class AchievementsTest {
     @Test
     fun `定义数量、分类与 code 唯一`() {
         val all = Achievements.all()
-        assertEquals(89, all.size)
+        assertEquals(104, all.size)
         assertEquals(4, Achievements.categories.size)
         assertEquals(all.size, all.map { it.code }.toSet().size)
         // 分类标题不带 emoji（口径 6/7）。注意只能判 emoji 区段：
@@ -30,7 +30,7 @@ class AchievementsTest {
     @Test
     fun `没有打卡时全部未达成`() {
         val states = Achievements.evaluate(emptyList())
-        assertEquals(89, states.size)
+        assertEquals(104, states.size)
         assertTrue(states.values.none { it.done })
         assertTrue(states.values.all { it.unlockedAt == null })
         assertTrue(states.values.all { it.progress == 0 })

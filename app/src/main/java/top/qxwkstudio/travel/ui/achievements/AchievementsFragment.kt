@@ -105,10 +105,14 @@ class AchievementsFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.runIo({
             val db = AppDatabase.get(requireContext())
             val samples = CheckinRepo.listChronological(db).map {
-                Achievements.Sample(it.cityName, it.checkinAt)
+                Achievements.Sample(it.cityName, it.checkinAt, it.rating)
             }
-            val tripTimes = TripRepo.list(db).map { it.startTime }
-            val evaluated = Achievements.evaluate(samples, tripTimes)
+            val trips = TripRepo.list(db)
+            val tripTimes = trips.map { it.startTime }
+            val tripFacts = trips.map {
+                Achievements.TripFacts(it.startTime, it.endTime, it.totalCostCents)
+            }
+            val evaluated = Achievements.evaluate(samples, tripTimes, tripFacts)
 
             val existing = db.achievements().list().associateBy { it.code }
             val rows = evaluated.map { (code, state) ->

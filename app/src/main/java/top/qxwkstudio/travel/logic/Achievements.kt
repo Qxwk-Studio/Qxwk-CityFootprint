@@ -27,19 +27,49 @@ object Achievements {
         /** 足迹总条数 ≥ [min]。 */
         data class TripCount(val min: Int) : Rule
 
+        /** 同一城市到访次数 ≥ [min]（手动 + 派生打卡都算）。 */
+        data class CityRepeat(val min: Int) : Rule
+
+        /** 单次足迹花费 ≥ [yuan] 元。 */
+        data class TripCostAtLeast(val yuan: Int) : Rule
+
+        /** 单次足迹持续 ≥ [days] 天。 */
+        data class TripDurationAtLeast(val days: Int) : Rule
+
+        /** 单次打卡评分 ≥ [score]。 */
+        data class RatingAtLeast(val score: Int) : Rule
+
+        /** 累计 [count] 条评分 ≥ [minScore]。 */
+        data class RatedCount(val minScore: Int, val count: Int) : Rule
+
+        /** 单次打卡评分 ≤ [score]。 */
+        data class RatingAtMost(val score: Int) : Rule
+
+        /** 累计 [count] 条评分 ≤ [maxScore]。 */
+        data class RatedCountAtMost(val maxScore: Int, val count: Int) : Rule
+
         fun target(): Int = when (this) {
             is CityCount -> min
             is AllOf -> cities.size
             is AnyOf -> 1
             is CheckinCount -> min
             is TripCount -> min
+            is CityRepeat -> min
+            is TripCostAtLeast -> yuan
+            is TripDurationAtLeast -> days
+            is RatingAtLeast -> score
+            is RatedCount -> count
+            is RatingAtMost -> score
+            is RatedCountAtMost -> count
         }
 
         fun satisfied(visited: Set<String>): Boolean = when (this) {
             is CityCount -> visited.size >= min
             is AllOf -> cities.all { it in visited }
             is AnyOf -> cities.any { it in visited }
-            is CheckinCount, is TripCount -> false
+            is CheckinCount, is TripCount, is CityRepeat,
+            is TripCostAtLeast, is TripDurationAtLeast, is RatingAtLeast, is RatedCount,
+            is RatingAtMost, is RatedCountAtMost -> false
         }
 
         /** 进度条分子：完成度，封顶到 target（避免 200/100 这种读数）。 */
@@ -47,7 +77,9 @@ object Achievements {
             is CityCount -> visited.size.coerceAtMost(min)
             is AllOf -> cities.count { it in visited }
             is AnyOf -> if (cities.any { it in visited }) 1 else 0
-            is CheckinCount, is TripCount -> 0
+            is CheckinCount, is TripCount, is CityRepeat,
+            is TripCostAtLeast, is TripDurationAtLeast, is RatingAtLeast, is RatedCount,
+            is RatingAtMost, is RatedCountAtMost -> 0
         }
     }
 
@@ -61,7 +93,10 @@ object Achievements {
     data class Category(val title: String, val items: List<AchievementDef>)
 
     /** 判定用的一条打卡（只要城市与时间；时间用于回溯解锁日期）。 */
-    data class Sample(val cityName: String, val at: Long)
+    data class Sample(val cityName: String, val at: Long, val rating: Int? = null)
+
+    /** 成就判定用的行程事实。 */
+    data class TripFacts(val startTime: Long, val endTime: Long, val costCents: Int)
 
     /** 一条成就的判定结果。[unlockedAt] 是「刚好达成那一刻」的打卡时间，未达成为 null。 */
     data class State(
@@ -121,22 +156,41 @@ object Achievements {
                 // 城市数量
                 def("first_step", "始于足下", "就此开始你的第一次旅行吧", Rule.CityCount(1)),
                 def("first_trip", "双城记", "到访过 2 座及以上城市", Rule.CityCount(2)),
-                def("city_roamer", "城市漫游", "到访过 5 座及以上城市", Rule.CityCount(5)),
-                def("footprint_hunter", "十城十味", "到访过 10 座及以上城市", Rule.CityCount(10)),
+                def("city_roamer", "五湖四海", "到访过 5 座及以上城市", Rule.CityCount(5)),
+                def("footprint_hunter", "十城十色", "到访过 10 座及以上城市", Rule.CityCount(10)),
                 def("travel_regular", "旅行常客", "到访过 25 座及以上城市", Rule.CityCount(25)),
-                def("globe_trotter", "城市收藏家", "到访过 50 座及以上城市", Rule.CityCount(50)),
-                def("city_collector", "百城印记", "到访过 100 座及以上城市", Rule.CityCount(100)),
+                def("globe_trotter", "半壁江山", "到访过 50 座及以上城市", Rule.CityCount(50)),
+                def("city_collector", "百城揽胜", "到访过 100 座及以上城市", Rule.CityCount(100)),
                 def("grand_tour", "全境巡礼", "到访过全国 293 座地级市", Rule.CityCount(293)),
                 // 打卡次数
-                def("checkin_1", "首次打卡", "添加你的第一次打卡记录", Rule.CheckinCount(1)),
-                def("checkin_10", "十章十美", "累计打卡 10 次", Rule.CheckinCount(10)),
+                def("checkin_1", "初来乍到", "添加你的第一次打卡记录", Rule.CheckinCount(1)),
+                def("checkin_10", "十全十美", "累计打卡 10 次", Rule.CheckinCount(10)),
                 def("checkin_50", "马不停蹄", "累计打卡 50 次", Rule.CheckinCount(50)),
-                def("checkin_100", "百章全书", "累计打卡 100 次", Rule.CheckinCount(100)),
+                def("checkin_100", "百读不厌", "累计打卡 100 次", Rule.CheckinCount(100)),
                 // 足迹次数
-                def("trip_1", "开卷有宜", "添加你的第一次足迹记录", Rule.TripCount(1)),
-                def("trip_10", "十卷远行", "累计创建 10 条足迹", Rule.TripCount(10)),
+                def("trip_1", "开卷有益", "添加你的第一次足迹记录", Rule.TripCount(1)),
+                def("trip_10", "跬步千里", "累计创建 10 条足迹", Rule.TripCount(10)),
                 def("trip_50", "日积月累", "累计创建 50 条足迹", Rule.TripCount(50)),
-                def("trip_100", "遍历一方", "累计创建 100 条足迹", Rule.TripCount(100)),
+                def("trip_100", "遍历山川", "累计创建 100 条足迹", Rule.TripCount(100)),
+                // 同一城市反复去（手动 + 派生打卡都算）
+                def("city_repeat_3", "三顾茅庐", "同一座城市到访 3 次", Rule.CityRepeat(3)),
+                def("city_repeat_5", "流连忘返", "同一座城市到访 5 次", Rule.CityRepeat(5)),
+                def("city_repeat_10", "轻车熟路", "同一座城市到访 10 次", Rule.CityRepeat(10)),
+                def("city_repeat_20", "乐此不疲", "同一座城市到访 20 次", Rule.CityRepeat(20)),
+                // 单次花费
+                def("spend_1000", "一掷千金", "单次足迹花费 1000 元以上", Rule.TripCostAtLeast(1000)),
+                def("spend_5000", "挥金如土", "单次足迹花费 5000 元以上", Rule.TripCostAtLeast(5000)),
+                def("spend_10000", "日食万钱", "单次足迹花费 10000 元以上", Rule.TripCostAtLeast(10000)),
+                // 单次时长
+                def("days_3", "意犹未尽", "单次足迹持续 3 天以上", Rule.TripDurationAtLeast(3)),
+                def("days_7", "七日来复", "单次足迹持续 7 天以上", Rule.TripDurationAtLeast(7)),
+                def("days_10", "乐而忘返", "单次足迹持续 10 天以上", Rule.TripDurationAtLeast(10)),
+                def("days_30", "乐不思蜀", "单次足迹持续 30 天以上", Rule.TripDurationAtLeast(30)),
+                // 评分
+                def("rating_8", "不虚此行", "单次打卡评分 8 分以上", Rule.RatingAtLeast(8)),
+                def("rated_8_10", "有口皆碑", "累计 10 条打卡评分 8 分以上", Rule.RatedCount(8, 10)),
+                def("rating_low_1", "美中不足", "单次打卡评分 4 分以下", Rule.RatingAtMost(4)),
+                def("rated_low_10", "差评如潮", "累计 10 条打卡评分 4 分以下", Rule.RatedCountAtMost(4, 10)),
             ),
         ),
         Category(
@@ -272,13 +326,25 @@ object Achievements {
      * [samples] 是打卡（重复城市也计入打卡次数，但城市类成就只算首次）；
      * [tripTimes] 是足迹的创建时间，用于足迹次数类成就。
      */
-    fun evaluate(samples: List<Sample>, tripTimes: List<Long> = emptyList()): Map<String, State> {
+    fun evaluate(
+        samples: List<Sample>,
+        tripTimes: List<Long> = emptyList(),
+        trips: List<TripFacts> = emptyList(),
+    ): Map<String, State> {
         val defs = all()
         val visited = LinkedHashSet<String>()
         val unlockedAt = HashMap<String, Long>()
         val ordered = samples.sortedBy { it.at }
+        val repeatThresholds = defs.mapNotNull { (it.rule as? Rule.CityRepeat)?.min }.distinct()
+        val cityVisits = HashMap<String, Int>()
+        val repeatUnlock = HashMap<Int, Long>()
 
         for (sample in ordered) {
+            val count = (cityVisits[sample.cityName] ?: 0) + 1
+            cityVisits[sample.cityName] = count
+            if (count in repeatThresholds && !repeatUnlock.containsKey(count)) {
+                repeatUnlock[count] = sample.at
+            }
             if (!visited.add(sample.cityName)) continue
             for (def in defs) {
                 if (def.code in unlockedAt) continue
@@ -307,6 +373,75 @@ object Achievements {
                         progress = count.coerceAtMost(rule.min),
                         target = rule.min,
                         unlockedAt = if (count >= rule.min) tripTimesSorted[rule.min - 1] else null,
+                    )
+                }
+                is Rule.CityRepeat -> {
+                    val count = cityVisits.values.maxOrNull() ?: 0
+                    State(
+                        done = count >= rule.min,
+                        progress = count.coerceAtMost(rule.min),
+                        target = rule.min,
+                        unlockedAt = if (count >= rule.min) repeatUnlock[rule.min] else null,
+                    )
+                }
+                is Rule.TripCostAtLeast -> {
+                    val threshold = rule.yuan * 100
+                    val qualifying = trips.filter { it.costCents >= threshold }.minByOrNull { it.endTime }
+                    val bestYuan = (trips.maxOfOrNull { it.costCents } ?: 0) / 100
+                    State(
+                        done = qualifying != null,
+                        progress = bestYuan.coerceAtMost(rule.yuan),
+                        target = rule.yuan,
+                        unlockedAt = qualifying?.endTime,
+                    )
+                }
+                is Rule.TripDurationAtLeast -> {
+                    val dayMillis = 24L * 60 * 60 * 1000
+                    fun days(facts: TripFacts): Long = (facts.endTime - facts.startTime) / dayMillis
+                    val qualifying = trips.filter { days(it) >= rule.days }.minByOrNull { it.endTime }
+                    val bestDays = (trips.maxOfOrNull { days(it) } ?: 0).toInt()
+                    State(
+                        done = qualifying != null,
+                        progress = bestDays.coerceAtMost(rule.days),
+                        target = rule.days,
+                        unlockedAt = qualifying?.endTime,
+                    )
+                }
+                is Rule.RatingAtLeast -> {
+                    val rated = ordered.filter { (it.rating ?: 0) >= rule.score }
+                    val best = ordered.maxOfOrNull { it.rating ?: 0 } ?: 0
+                    State(
+                        done = rated.isNotEmpty(),
+                        progress = best.coerceAtMost(rule.score),
+                        target = rule.score,
+                        unlockedAt = rated.minByOrNull { it.at }?.at,
+                    )
+                }
+                is Rule.RatedCount -> {
+                    val hits = ordered.filter { (it.rating ?: 0) >= rule.minScore }
+                    State(
+                        done = hits.size >= rule.count,
+                        progress = hits.size.coerceAtMost(rule.count),
+                        target = rule.count,
+                        unlockedAt = if (hits.size >= rule.count) hits[rule.count - 1].at else null,
+                    )
+                }
+                is Rule.RatingAtMost -> {
+                    val hits = ordered.filter { (it.rating ?: Int.MAX_VALUE) <= rule.score }
+                    State(
+                        done = hits.isNotEmpty(),
+                        progress = if (hits.isNotEmpty()) rule.score else 0,
+                        target = rule.score,
+                        unlockedAt = hits.minByOrNull { it.at }?.at,
+                    )
+                }
+                is Rule.RatedCountAtMost -> {
+                    val hits = ordered.filter { (it.rating ?: Int.MAX_VALUE) <= rule.maxScore }
+                    State(
+                        done = hits.size >= rule.count,
+                        progress = hits.size.coerceAtMost(rule.count),
+                        target = rule.count,
+                        unlockedAt = if (hits.size >= rule.count) hits[rule.count - 1].at else null,
                     )
                 }
                 else -> State(
