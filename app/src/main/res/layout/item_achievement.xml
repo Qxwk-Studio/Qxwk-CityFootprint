@@ -21,7 +21,7 @@
             android:layout_height="22dp"
             android:layout_gravity="center"
             android:contentDescription="@null"
-            app:tint="?attr/colorPrimary" />
+            app:tint="?attr/colorControlNormal" />
 
         <TextView
             android:id="@+id/textMilestone"
