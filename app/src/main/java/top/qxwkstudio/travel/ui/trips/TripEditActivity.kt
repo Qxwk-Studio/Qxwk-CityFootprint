@@ -1085,7 +1085,7 @@ class TripEditActivity : LocalizedActivity() {
 
     private fun pickDate(item: DraftItem) {
         val calendar = Calendar.getInstance().apply { timeInMillis = item.time }
-        DatePickerDialog(
+        val dialog = DatePickerDialog(
             this,
             { _, year, month, day ->
                 calendar.set(year, month, day)
@@ -1096,7 +1096,15 @@ class TripEditActivity : LocalizedActivity() {
             calendar.get(Calendar.YEAR),
             calendar.get(Calendar.MONTH),
             calendar.get(Calendar.DAY_OF_MONTH),
-        ).show()
+        )
+        // 时间线日期限制：2000-01-01 ~ 现在
+        val minDate = Calendar.getInstance().apply {
+            clear()
+            set(2000, Calendar.JANUARY, 1, 0, 0, 0)
+        }.timeInMillis
+        dialog.datePicker.minDate = minDate
+        dialog.datePicker.maxDate = System.currentTimeMillis()
+        dialog.show()
     }
 
     private fun pickTime(item: DraftItem) {

@@ -105,10 +105,14 @@ class AchievementsFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.runIo({
             val db = AppDatabase.get(requireContext())
             val samples = CheckinRepo.listChronological(db).map {
-                Achievements.Sample(it.cityName, it.checkinAt)
+                Achievements.Sample(it.cityName, it.checkinAt, it.rating)
             }
-            val tripTimes = TripRepo.list(db).map { it.startTime }
-            val evaluated = Achievements.evaluate(samples, tripTimes)
+            val trips = TripRepo.list(db)
+            val tripTimes = trips.map { it.startTime }
+            val tripFacts = trips.map {
+                Achievements.TripFacts(it.startTime, it.endTime, it.totalCostCents)
+            }
+            val evaluated = Achievements.evaluate(samples, tripTimes, tripFacts)
 
             val existing = db.achievements().list().associateBy { it.code }
             val rows = evaluated.map { (code, state) ->
@@ -378,6 +382,22 @@ class AchievementsFragment : Fragment() {
 
     /** 逐条成就图标：按主题分组，允许同类共用，不再整类同一张图。 */
     private val achievementIcons = mapOf(
+        // 足迹丰碑：反复去 / 花费 / 时长 / 评分
+        "city_repeat_3" to R.drawable.ic_city,
+        "city_repeat_5" to R.drawable.ic_city,
+        "city_repeat_10" to R.drawable.ic_city,
+        "city_repeat_20" to R.drawable.ic_city,
+        "spend_1000" to R.drawable.ic_wallet,
+        "spend_5000" to R.drawable.ic_wallet,
+        "spend_10000" to R.drawable.ic_wallet,
+        "days_3" to R.drawable.ic_calendar,
+        "days_7" to R.drawable.ic_calendar,
+        "days_10" to R.drawable.ic_calendar,
+        "days_30" to R.drawable.ic_calendar,
+        "rating_8" to R.drawable.ic_star,
+        "rated_8_10" to R.drawable.ic_star,
+        "rating_low_1" to R.drawable.ic_star_outline,
+        "rated_low_10" to R.drawable.ic_star_outline,
         // 城市打卡
         "city_beijing" to R.drawable.ic_palace,
         "city_shijiazhuang" to R.drawable.ic_food,

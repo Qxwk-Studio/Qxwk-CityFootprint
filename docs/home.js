@@ -1,10 +1,13 @@
 (function () {
   'use strict';
   var sections = Array.prototype.slice.call(document.querySelectorAll('main > .hero, main > .section'));
-  if (sections.length < 2) return;
+  if (sections.length < 2) {
+    document.documentElement.classList.remove('snap-home');
+    return;
+  }
   var header = document.querySelector('.site-header');
   var footer = document.querySelector('.site-footer');
-  var media = window.matchMedia('(min-width: 0px)');
+  var media = window.matchMedia('(min-width: 1024px)');
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   var current = 0;
   var accumulated = 0;
@@ -67,16 +70,6 @@
     if (event.deltaMode === 2) return event.deltaY * window.innerHeight;
     return event.deltaY;
   }
-  function canScrollWithin(direction) {
-    var el = sections[current] || sections[0];
-    if (!el) return false;
-    var over = el.scrollHeight - el.clientHeight;
-    if (over <= 4) return false;
-    var top = Math.max(0, el.offsetTop - headerHeight());
-    return direction > 0
-      ? window.scrollY < top + over - 2
-      : window.scrollY > top + 2;
-  }
   function onWheel(event) {
     if (!enabled()) return;
     if (event.ctrlKey) return;
@@ -90,7 +83,8 @@
     }, 220);
     if (performance.now() < animationLockUntil) return;
     accumulated += normalizeDelta(event);
-    if (gestureLocked || Math.abs(accumulated) < 24) return;
+    // 触控板/高分辨率滚轮的单次 delta 很小，阈值降到 8 避免“前几下没反应”
+    if (gestureLocked || Math.abs(accumulated) < 8) return;
     var direction = accumulated > 0 ? 1 : -1;
     accumulated = 0;
     gestureLocked = true;
@@ -102,11 +96,10 @@
   function onKeyDown(event) {
     if (!enabled()) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target.closest('a,button,input,textarea,select,[contenteditable]')) return;
     if (['ArrowDown', 'PageDown', ' '].indexOf(event.key) >= 0) {
-      if (canScrollWithin(1)) return;
       event.preventDefault(); goTo(current + 1);
     } else if (['ArrowUp', 'PageUp'].indexOf(event.key) >= 0) {
-      if (canScrollWithin(-1)) return;
       event.preventDefault(); goTo(current - 1);
     } else if (event.key === 'Home') {
       event.preventDefault(); goTo(0);
@@ -118,12 +111,77 @@
     if (navigationTarget >= 0) return;
     current = nearestSection();
   }
+
+  // 小屏：把每节内容按可用宽高等比缩小，保证整节完整可见（zoom 会参与布局）
+  function fitSections() {
+    var mobile = window.innerWidth < 1024;
+    var availHeight = Math.max(240, window.innerHeight - headerHeight() - 8);
+    var availWidth = Math.max(240, window.innerWidth - 16);
+    sections.forEach(function (section) {
+      var inner = section.querySelector('.home-hero-inner')
+        || section.querySelector('.wrap')
+        || section.firstElementChild
+        || section;
+      inner.style.zoom = '';
+      if (!mobile) return;
+      var naturalHeight = inner.offsetHeight || 1;
+      var naturalWidth = inner.offsetWidth || 1;
+      // 节自身还有上下 padding，缩放目标是「可用高度 - padding」
+      var sectionStyle = window.getComputedStyle(section);
+      var padding = (parseFloat(sectionStyle.paddingTop) || 0)
+        + (parseFloat(sectionStyle.paddingBottom) || 0);
+      var targetHeight = Math.max(160, availHeight - padding);
+      var scale = Math.min(1, targetHeight / naturalHeight, availWidth / naturalWidth);
+      if (scale < 0.999) inner.style.zoom = String(scale);
+    });
+  }
+
+  // 触屏：只做整页翻页，不允许节内自由滚动（与滚轮策略一致）
+  var touchStartX = 0;
+  var touchStartY = 0;
+  var touchTracking = false;
+
+  function onTouchStart(event) {
+    if (event.touches.length !== 1) { touchTracking = false; return; }
+    var target = event.target;
+    if (target.closest && target.closest('a,button,input,textarea,select,[contenteditable]')) {
+      touchTracking = false;
+      return;
+    }
+    touchTracking = true;
+    touchStartX = event.touches[0].clientX;
+    touchStartY = event.touches[0].clientY;
+  }
+
+  function onTouchMove(event) {
+    if (!touchTracking || event.touches.length !== 1) return;
+    var dy = event.touches[0].clientY - touchStartY;
+    var dx = event.touches[0].clientX - touchStartX;
+    if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 6) event.preventDefault();
+  }
+
+  function onTouchEnd(event) {
+    if (!touchTracking) return;
+    touchTracking = false;
+    var touch = event.changedTouches[0];
+    var dy = touch.clientY - touchStartY;
+    var dx = touch.clientX - touchStartX;
+    if (Math.abs(dy) < 30 || Math.abs(dy) <= Math.abs(dx)) return;
+    var direction = dy < 0 ? 1 : -1;
+    if (direction > 0 && current === sections.length - 1) { goFooter(); return; }
+    if (direction < 0 && current === 0) return;
+    goTo(current + direction);
+  }
+
+  window.addEventListener('touchstart', onTouchStart, { passive: true });
+  window.addEventListener('touchmove', onTouchMove, { passive: false });
+  window.addEventListener('touchend', onTouchEnd, { passive: true });
   window.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('scrollend', finishNavigation, { passive: true });
-  media.addEventListener('change', function () { setSnap(enabled()); });
-  reduced.addEventListener('change', function () { setSnap(enabled()); });
+  if ('onscrollend' in window) {
+    window.addEventListener('scrollend', finishNavigation, { passive: true });
+  }
   var signature = document.querySelector('.home-hero object');
   var signatureTimer = 0;
   var signatureReloads = 0;
@@ -156,10 +214,25 @@
   }
 
   if (signature) {
-    signature.addEventListener('load', scheduleSignature);
+    signature.addEventListener('load', function () {
+      signatureReloads = 0;
+      scheduleSignature();
+    });
     scheduleSignature();
   }
-  reduced.addEventListener('change', scheduleSignature);
+  if (reduced.addEventListener) {
+    reduced.addEventListener('change', scheduleSignature);
+  } else if (reduced.addListener) {
+    reduced.addListener(scheduleSignature);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      window.clearInterval(signatureTimer);
+      signatureTimer = 0;
+    } else {
+      scheduleSignature();
+    }
+  });
 
   // 图片进入视口时轻微上浮 + 淡入；卡片堆叠时逐张滑入。
   var phoneFrames = Array.prototype.slice.call(document.querySelectorAll('.phone-frame'));
@@ -180,6 +253,10 @@
       stack.classList.add('reveal-ready');
       revealObserver.observe(stack);
     });
+    // 兜底：观察器不回调时，3 秒后也把内容显示出来
+    window.setTimeout(function () {
+      phoneFrames.forEach(function (frame) { frame.classList.add('is-visible'); });
+    }, 3000);
   }
 
   // 子页面内容跟随滚动从上方落下，滚动位置决定进度，不做一次性播放。
@@ -214,6 +291,10 @@
   window.addEventListener('resize', queueEntrance);
   updateEntrance();
 
-  setSnap(enabled());
+  fitSections();
+  window.addEventListener('resize', fitSections);
+  window.addEventListener('load', fitSections);
+
+  setSnap(true);
   current = nearestSection();
 })();

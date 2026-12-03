@@ -163,6 +163,11 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
                         MenuAction(R.drawable.ic_check, R.string.trips_menu_multi_select) {
                             enterTripsSelection()
                         },
+                        MenuAction(R.drawable.ic_info, R.string.menu_guide) {
+                            startActivity(
+                                android.content.Intent(this, top.qxwkstudio.travel.ui.trips.GuideActivity::class.java),
+                            )
+                        },
                     ),
                 )
                 return@setOnClickListener

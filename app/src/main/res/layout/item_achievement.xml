@@ -21,14 +21,14 @@
             android:layout_height="22dp"
             android:layout_gravity="center"
             android:contentDescription="@null"
-            app:tint="?attr/colorPrimary" />
+            app:tint="?attr/colorControlNormal" />
 
         <TextView
             android:id="@+id/textMilestone"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:textColor="?attr/colorPrimary"
+            android:textColor="?attr/colorControlNormal"
             android:textSize="16sp"
             android:textStyle="bold"
             android:visibility="gone" />

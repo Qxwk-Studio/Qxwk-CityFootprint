@@ -53,6 +53,10 @@
 
         <!-- 手动打卡页：城市 + 四档日期精度 + 备注 -->
         <activity
+            android:name=".ui.trips.GuideActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.trips.CheckinEditActivity"
             android:exported="false"
             android:parentActivityName=".ui.MainActivity"
