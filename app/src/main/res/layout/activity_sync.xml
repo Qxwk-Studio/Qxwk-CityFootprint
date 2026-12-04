@@ -313,12 +313,29 @@
                         android:textColorHint="@color/text_tertiary"
                         android:textSize="15sp" />
 
+                    <CheckBox
+                        android:id="@+id/checkSyncAgreement"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@null"
+                        android:button="@null"
+                        android:drawableStart="@drawable/bg_sync_checkbox"
+                        android:drawablePadding="6dp"
+                        android:gravity="center_vertical"
+                        android:minHeight="0dp"
+                        android:minWidth="0dp"
+                        android:paddingTop="0dp"
+                        android:paddingBottom="0dp"
+                        android:text="@string/sync_agreement_accept"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
                     <Button
                         android:id="@+id/btnLogin"
                         style="?attr/materialButtonOutlinedStyle"
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
-                        android:layout_marginTop="14dp"
+                        android:layout_marginTop="8dp"
                         android:text="@string/sync_credential_save" />
                 </LinearLayout>
 
@@ -370,6 +387,7 @@
                         android:layout_marginTop="14dp"
                         android:text="@string/sync_logout" />
                 </LinearLayout>
+
             </LinearLayout>
 
             <!-- 标题：上次同步 -->

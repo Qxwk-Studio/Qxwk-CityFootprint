@@ -25,6 +25,7 @@ import top.qxwkstudio.travel.data.Prefs
 import top.qxwkstudio.travel.data.SettingsRepo
 import top.qxwkstudio.travel.data.Update
 import top.qxwkstudio.travel.data.db.AppDatabase
+import top.qxwkstudio.travel.logic.ReleaseInfo
 import top.qxwkstudio.travel.logic.Timeline
 import top.qxwkstudio.travel.databinding.FragmentMineBinding
 import java.net.HttpURLConnection
@@ -65,6 +66,11 @@ class MineFragment : Fragment() {
     private var exporting = false
     private var importing = false
 
+    private companion object {
+        /** 本进程内只在第一次进入个人页自动检查一次更新。 */
+        var autoUpdateChecked = false
+    }
+
     /** 选 .bak 文件（内容是不透明二进制，MIME 用通配符）。 */
     private val importPicker = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
@@ -99,6 +105,7 @@ class MineFragment : Fragment() {
         _binding?.rowSync?.visibility = if (showSync) View.VISIBLE else View.GONE
         _binding?.dividerSync?.visibility = if (showSync) View.VISIBLE else View.GONE
         _binding?.let { load() }
+        maybeAutoCheckUpdate()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -601,6 +608,7 @@ class MineFragment : Fragment() {
      * 三种结果：线上更新 → 弹更新对话框；版本相同 → 已是最新；**本地比线上还新 → 内测包**，
      * 既不提示「发现新版本」也不给下载入口。
      */
+    /** 手动检查更新：保留「已是最新 / 内测包 / 失败」提示。 */
     private fun checkUpdate() {
         if (!Prefs.networkAllowed) {
             requireContext().notify(R.string.perm_network_off)
@@ -625,61 +633,84 @@ class MineFragment : Fragment() {
                 requireContext().notify(R.string.profile_update_latest)
                 return@runIo
             }
-            val forced = info.importance >= 2
-            val message = buildString {
-                append(getString(R.string.profile_update_new_message, info.versionName))
-                val notes = info.notes.filter { it.isNotBlank() }
-                if (notes.isNotEmpty()) {
-                    append("\n\n")
-                    notes.forEach { append("• ").append(it).append("\n") }
-                }
-                if (forced) {
-                    append("\n")
-                    append(getString(R.string.profile_update_force_hint))
-                }
-            }
-            val titleRes = when (info.importance.coerceIn(0, 2)) {
-                0 -> R.string.profile_update_small_title
-                1 -> R.string.profile_update_normal_title
-                else -> R.string.profile_update_force_title
-            }
-            val dialog = MaterialAlertDialogBuilder(requireContext())
-                .setTitle(getString(titleRes))
-                .setMessage(message)
-                .setPositiveButton(R.string.profile_update_go) { _, _ ->
-                    // 默认下载基本包；sync 构建换成对应的 -sync 包
-                    val url = info.downloadUrl.let { base ->
-                        if (!BuildConfig.SYNC_OPTION) return@let base
-                        // 在扩展名前插入 -sync，保留可能的 query（?from=...）
-                        val queryIndex = base.indexOf('?')
-                        val path = if (queryIndex >= 0) base.substring(0, queryIndex) else base
-                        val query = if (queryIndex >= 0) base.substring(queryIndex) else ""
-                        if (path.endsWith(".apk", ignoreCase = true)) {
-                            path.dropLast(4) + "-sync.apk" + query
-                        } else {
-                            base
-                        }
-                    }
-                    val safeUri = android.net.Uri.parse(url.ifBlank { "" })
-                    if (url.isBlank() || safeUri.scheme !in setOf("https", "http")) {
-                        requireContext().notify(R.string.profile_update_no_url, long = true)
-                    } else {
-                        runCatching {
-                            startActivity(
-                                android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    safeUri,
-                                )
-                            )
-                        }.onFailure {
-                            requireContext().notify(R.string.common_open_url_failed, long = true)
-                        }
-                    }
-                }
-            if (!forced) dialog.setNegativeButton(R.string.common_cancel, null)
-            dialog.setCancelable(!forced)
-            dialog.show()
+            showUpdateDialog(info)
         }
+    }
+
+    /**
+     * 第一次进入个人页时自动检查：联网开关开着才查；无更新、请求失败都静默，有更新才弹窗。
+     * 用进程级标记，避免每次切回个人页都请求。
+     */
+    private fun maybeAutoCheckUpdate() {
+        if (autoUpdateChecked || !Prefs.networkAllowed || working) return
+        autoUpdateChecked = true
+        working = true
+        _binding?.rowCheckUpdate?.isEnabled = false
+        viewLifecycleOwner.lifecycleScope.runIo({ Update.fetch() }) { result ->
+            working = false
+            _binding?.rowCheckUpdate?.isEnabled = true
+            val info = result.getOrNull()?.android ?: return@runIo
+            if (info.versionCode <= BuildConfig.VERSION_CODE) return@runIo
+            if (!isAdded || view == null) return@runIo
+            showUpdateDialog(info)
+        }
+    }
+
+    private fun showUpdateDialog(info: ReleaseInfo) {
+        val forced = info.importance >= 2
+        val message = buildString {
+            append(getString(R.string.profile_update_new_message, info.versionName))
+            val notes = info.notes.filter { it.isNotBlank() }
+            if (notes.isNotEmpty()) {
+                append("\n\n")
+                notes.forEach { append("• ").append(it).append("\n") }
+            }
+            if (forced) {
+                append("\n")
+                append(getString(R.string.profile_update_force_hint))
+            }
+        }
+        val titleRes = when (info.importance.coerceIn(0, 2)) {
+            0 -> R.string.profile_update_small_title
+            1 -> R.string.profile_update_normal_title
+            else -> R.string.profile_update_force_title
+        }
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(titleRes))
+            .setMessage(message)
+            .setPositiveButton(R.string.profile_update_go) { _, _ ->
+                // 默认下载基本包；sync 构建换成对应的 -sync 包
+                val url = info.downloadUrl.let { base ->
+                    if (!BuildConfig.SYNC_OPTION) return@let base
+                    // 在扩展名前插入 -sync，保留可能的 query（?from=...）
+                    val queryIndex = base.indexOf('?')
+                    val path = if (queryIndex >= 0) base.substring(0, queryIndex) else base
+                    val query = if (queryIndex >= 0) base.substring(queryIndex) else ""
+                    if (path.endsWith(".apk", ignoreCase = true)) {
+                        path.dropLast(4) + "-sync.apk" + query
+                    } else {
+                        base
+                    }
+                }
+                val safeUri = android.net.Uri.parse(url.ifBlank { "" })
+                if (url.isBlank() || safeUri.scheme !in setOf("https", "http")) {
+                    requireContext().notify(R.string.profile_update_no_url, long = true)
+                } else {
+                    runCatching {
+                        startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                safeUri,
+                            ),
+                        )
+                    }.onFailure {
+                        requireContext().notify(R.string.common_open_url_failed, long = true)
+                    }
+                }
+            }
+        if (!forced) dialog.setNegativeButton(R.string.common_cancel, null)
+        dialog.setCancelable(!forced)
+        dialog.show()
     }
 
     private fun openLegal(url: String) {

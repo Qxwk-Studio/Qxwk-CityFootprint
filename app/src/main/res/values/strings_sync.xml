@@ -66,4 +66,7 @@
     <string name="sync_server_unknown">未知服务器</string>
     <string name="sync_server_history">选择服务器</string>
     <string name="sync_server_example">官方示例</string>
+    <string name="sync_agreement_accept">我已阅读并同意《可选同步服务协议》</string>
+    <string name="sync_agreement_required">请先阅读并同意《可选同步服务协议》</string>
+    <string name="sync_agreement_link">《可选同步服务协议》</string>
 </resources>

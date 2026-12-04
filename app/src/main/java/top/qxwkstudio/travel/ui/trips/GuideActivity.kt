@@ -22,6 +22,10 @@ class GuideActivity : LocalizedActivity() {
         binding.checkinWatermark.watermarkSizeSp = 90f
         binding.checkinWatermark.setWatermarkColor(getColor(R.color.stripe_manual))
 
+        binding.derivedWatermark.watermarkText = "鄂"
+        binding.derivedWatermark.watermarkSizeSp = 90f
+        binding.derivedWatermark.setWatermarkColor(getColor(R.color.stripe_derived))
+
         binding.topBar.title.setText(R.string.menu_guide)
         binding.topBar.btnBack.visibility = View.VISIBLE
         binding.topBar.btnBack.setOnClickListener { finish() }

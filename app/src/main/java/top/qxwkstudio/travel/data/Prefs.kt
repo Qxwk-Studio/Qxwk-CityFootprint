@@ -38,6 +38,7 @@ object Prefs {
     private const val KEY_SYNC_AVATAR = "sync_avatar"
     private const val KEY_SYNC_COLOR = "sync_color"
     private const val KEY_SYNC_ENABLED = "sync_enabled"
+    private const val KEY_SYNC_AGREEMENT = "sync_agreement_accepted"
     private const val KEY_SYNC_REVISIONS = "sync_revisions"
     private const val KEY_SYNC_SYNCED = "sync_synced"
     private const val KEY_SYNC_CURSOR = "sync_cursor"
@@ -74,6 +75,7 @@ object Prefs {
     @Volatile private var syncAvatarValue = ""
     @Volatile private var syncColorValue = ""
     @Volatile private var syncEnabledValue = false
+    @Volatile private var syncAgreementValue = false
     @Volatile private var syncRevisions = JSONObject()
     @Volatile private var syncSynced = JSONObject()
     @Volatile private var syncCursorValue = 0L
@@ -103,6 +105,7 @@ object Prefs {
         syncAvatarValue = sp.getString(KEY_SYNC_AVATAR, null).orEmpty()
         syncColorValue = sp.getString(KEY_SYNC_COLOR, null).orEmpty()
         syncEnabledValue = sp.getBoolean(KEY_SYNC_ENABLED, false)
+        syncAgreementValue = sp.getBoolean(KEY_SYNC_AGREEMENT, false)
         syncRevisions = runCatching { JSONObject(sp.getString(KEY_SYNC_REVISIONS, "{}").orEmpty()) }.getOrElse { JSONObject() }
         syncSynced = runCatching { JSONObject(sp.getString(KEY_SYNC_SYNCED, "{}").orEmpty()) }.getOrElse { JSONObject() }
         syncCursorValue = sp.getLong(KEY_SYNC_CURSOR, 0L)
@@ -159,6 +162,7 @@ object Prefs {
     val syncAvatar: String get() = syncAvatarValue
     val syncColor: String get() = syncColorValue
     val syncEnabled: Boolean get() = syncEnabledValue
+    val syncAgreementAccepted: Boolean get() = syncAgreementValue
     val syncCursor: Long get() = syncCursorValue
     val syncLastAt: Long get() = syncLastAtValue
     val syncServer: String get() = syncServerValue
@@ -382,6 +386,13 @@ object Prefs {
         syncEnabledValue = enabled
         context.applicationContext.getSharedPreferences(SP_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_SYNC_ENABLED, enabled).commit()
+    }
+
+    /** 可选同步服务协议勾选状态；换协议版本时应清掉，强制重新确认。 */
+    fun saveSyncAgreementAccepted(context: Context, accepted: Boolean) {
+        syncAgreementValue = accepted
+        context.applicationContext.getSharedPreferences(SP_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_SYNC_AGREEMENT, accepted).commit()
     }
 
     fun saveLanguage(context: Context, tag: String) {

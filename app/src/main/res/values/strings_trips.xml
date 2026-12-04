@@ -143,4 +143,13 @@
     <string name="trips_empty_guide_hint">，点击查看</string>
     <string name="trips_empty_guide_link">功能介绍</string>
     <string name="guide_checkin_sample_days">7 天</string>
+
+    <string name="guide_derived_caption">关联打卡示例</string>
+    <string name="guide_derived_sample_city">武汉</string>
+    <string name="guide_derived_sample_province">湖北</string>
+    <string name="guide_derived_sample_amount">¥210</string>
+    <string name="guide_derived_sample_companion">朋友</string>
+    <string name="guide_derived_sample_rating">8 分</string>
+    <string name="guide_derived_sample_days">2 天</string>
+    <string name="guide_derived_sample_date">2026-07-21</string>
 </resources>
