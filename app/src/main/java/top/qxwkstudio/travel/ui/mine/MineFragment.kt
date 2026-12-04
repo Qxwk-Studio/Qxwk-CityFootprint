@@ -105,6 +105,7 @@ class MineFragment : Fragment() {
         _binding?.rowSync?.visibility = if (showSync) View.VISIBLE else View.GONE
         _binding?.dividerSync?.visibility = if (showSync) View.VISIBLE else View.GONE
         _binding?.let { load() }
+        maybeAutoCheckUpdate()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -125,7 +126,6 @@ class MineFragment : Fragment() {
             importPicker.launch(arrayOf("*/*"))
         }
         binding.rowSync.setOnClickListener { startActivity(SyncActivity.intent(requireContext())) }
-        maybeAutoCheckUpdate()
         binding.root.fadeSlideIn()
         binding.textVersion.text = getString(
             R.string.mine_version_value,
@@ -642,9 +642,13 @@ class MineFragment : Fragment() {
      * 用进程级标记，避免每次切回个人页都请求。
      */
     private fun maybeAutoCheckUpdate() {
-        if (autoUpdateChecked || !Prefs.networkAllowed) return
+        if (autoUpdateChecked || !Prefs.networkAllowed || working) return
         autoUpdateChecked = true
+        working = true
+        _binding?.rowCheckUpdate?.isEnabled = false
         viewLifecycleOwner.lifecycleScope.runIo({ Update.fetch() }) { result ->
+            working = false
+            _binding?.rowCheckUpdate?.isEnabled = true
             val info = result.getOrNull()?.android ?: return@runIo
             if (info.versionCode <= BuildConfig.VERSION_CODE) return@runIo
             if (!isAdded || view == null) return@runIo
