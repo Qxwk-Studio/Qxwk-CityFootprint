@@ -60,6 +60,7 @@ class SyncActivity : LocalizedActivity() {
         binding.btnLogin.setOnClickListener { login() }
         binding.btnLogout.setOnClickListener { confirmLogout() }
         binding.btnSyncNow.setOnClickListener { syncNow() }
+        setupAgreementCheckbox()
 
         render()
         loadServer()
@@ -286,6 +287,10 @@ class SyncActivity : LocalizedActivity() {
     }
 
     private fun login() {
+        if (!binding.checkSyncAgreement.isChecked) {
+            notify(R.string.sync_agreement_required)
+            return
+        }
         val server = normalizedServer() ?: run {
             notify(R.string.sync_server_invalid)
             return
@@ -322,6 +327,10 @@ class SyncActivity : LocalizedActivity() {
     }
 
     private fun syncNow() {
+        if (!binding.checkSyncAgreement.isChecked) {
+            notify(R.string.sync_agreement_required)
+            return
+        }
         val server = normalizedServer() ?: run {
             notify(R.string.sync_server_invalid)
             return
@@ -453,15 +462,13 @@ class SyncActivity : LocalizedActivity() {
     }
 
     private fun confirmLogout() {
-        // 两个动作平铺成选项，取消固定在最下面：不再用正/中性按钮挤在一行
-        val options = arrayOf(
-            getString(R.string.sync_logout_keep),
-            getString(R.string.sync_logout_wipe),
-        )
+        // 不用 setItems：Material3 下选项列表没有渲染出来，弹窗只剩取消键。
+        // 明确放「仅退出 / 退出并重置」两个动作，取消固定在下面。
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.sync_logout_confirm)
             .setMessage(R.string.sync_logout_message)
-            .setItems(options) { _, which -> doLogout(wipeLocal = which == 1) }
+            .setPositiveButton(R.string.sync_logout_keep) { _, _ -> doLogout(wipeLocal = false) }
+            .setNeutralButton(R.string.sync_logout_wipe) { _, _ -> doLogout(wipeLocal = true) }
             .setNegativeButton(R.string.common_cancel, null)
             .show()
     }
@@ -485,7 +492,49 @@ class SyncActivity : LocalizedActivity() {
         }
     }
 
+    private fun setupAgreementCheckbox() {
+        val full = getString(R.string.sync_agreement_accept)
+        val link = getString(R.string.sync_agreement_link)
+        val spannable = android.text.SpannableString(full)
+        val start = full.indexOf(link)
+        if (start >= 0) {
+            spannable.setSpan(
+                object : android.text.style.ClickableSpan() {
+                    override fun onClick(widget: View) {
+                        runCatching {
+                            startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(SYNC_AGREEMENT_URL),
+                                ),
+                            )
+                        }.onFailure {
+                            notify(R.string.common_open_url_failed, long = true)
+                        }
+                    }
+
+                    override fun updateDrawState(ds: android.text.TextPaint) {
+                        ds.color = Palette.accent(this@SyncActivity)
+                        ds.isUnderlineText = true
+                    }
+                },
+                start,
+                start + link.length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
+        binding.checkSyncAgreement.text = spannable
+        binding.checkSyncAgreement.movementMethod =
+            android.text.method.LinkMovementMethod.getInstance()
+        binding.checkSyncAgreement.isChecked = Prefs.syncAgreementAccepted
+        binding.checkSyncAgreement.setOnCheckedChangeListener { _, checked ->
+            Prefs.saveSyncAgreementAccepted(this, checked)
+        }
+    }
+
     companion object {
+        private const val SYNC_AGREEMENT_URL = "https://travel.qxwkstudio.top/legal/sync"
+
         fun intent(context: android.content.Context): Intent =
             Intent(context, SyncActivity::class.java)
     }

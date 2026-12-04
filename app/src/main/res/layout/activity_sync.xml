@@ -370,6 +370,16 @@
                         android:layout_marginTop="14dp"
                         android:text="@string/sync_logout" />
                 </LinearLayout>
+
+                <CheckBox
+                    android:id="@+id/checkSyncAgreement"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:buttonTint="?attr/colorPrimary"
+                    android:text="@string/sync_agreement_accept"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <!-- 标题：上次同步 -->

@@ -66,4 +66,7 @@ Remote: %2$s</string>
     <string name="sync_server_unknown">Unknown server</string>
     <string name="sync_server_history">Choose server</string>
     <string name="sync_server_example">Official example</string>
+    <string name="sync_agreement_accept">I have read and agree to the Optional Sync Service Agreement</string>
+    <string name="sync_agreement_required">Please agree to the Optional Sync Service Agreement first</string>
+    <string name="sync_agreement_link">Optional Sync Service Agreement</string>
 </resources>
