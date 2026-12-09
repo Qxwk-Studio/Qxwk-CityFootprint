@@ -16,11 +16,34 @@
   var navigationTarget = -1;
   var navigationTimer = 0;
   var animationLockUntil = 0;
+  var snapFreeTimer = 0;
+  var fitFrame = 0;
   function headerHeight() { return header ? header.getBoundingClientRect().height : 0; }
   function enabled() { return media.matches; }
   function setSnap(on) {
     document.documentElement.classList.toggle('snap-home', on);
-    if (!on) { navigationTarget = -1; window.clearTimeout(navigationTimer); }
+    if (!on) {
+      navigationTarget = -1;
+      window.clearTimeout(navigationTimer);
+      window.clearTimeout(snapFreeTimer);
+      document.documentElement.classList.remove('snap-free');
+    }
+  }
+  // 程序化滚动期间先关掉原生 snap，滚动结束后再恢复；慢网下原生 snap
+  // 会和 scrollTo 的平滑滚动互相抢位置，导致停在两节之间。
+  function releaseSnap() {
+    window.clearTimeout(snapFreeTimer);
+    document.documentElement.classList.add('snap-free');
+  }
+  function restoreSnapSoon() {
+    window.clearTimeout(snapFreeTimer);
+    snapFreeTimer = window.setTimeout(function () {
+      document.documentElement.classList.remove('snap-free');
+    }, 120);
+  }
+  function scrollBehavior() {
+    // 慢网/页面尚未加载完时用即时跳转，避免长任务把平滑动画拖到半截。
+    return !reduced.matches && document.readyState === 'complete' ? 'smooth' : 'auto';
   }
   function sectionTop(index) { return Math.max(0, sections[index].offsetTop - headerHeight()); }
   function nearestSection() {
@@ -34,20 +57,29 @@
     return best;
   }
   function finishNavigation() {
+    restoreSnapSoon();
     if (navigationTarget < 0) return;
+    var target = navigationTarget;
     navigationTarget = -1;
     window.clearTimeout(navigationTimer);
     current = nearestSection();
+    // 慢网下滚动期间图片/字体可能改变节高，结束后按新偏移再贴一次目标节。
+    if (current !== target) {
+      goTo(target);
+    } else {
+      queueFit();
+    }
   }
   function goTo(index) {
     var target = Math.max(0, Math.min(sections.length - 1, index));
     if (target === current && Math.abs(window.scrollY - sectionTop(target)) < 2) return;
     current = target;
     navigationTarget = target;
-    animationLockUntil = performance.now() + 750;
+    animationLockUntil = performance.now() + 1200;
+    releaseSnap();
     window.clearTimeout(navigationTimer);
-    window.scrollTo({ top: sectionTop(target), behavior: reduced.matches ? 'auto' : 'smooth' });
-    navigationTimer = window.setTimeout(finishNavigation, 1100);
+    window.scrollTo({ top: sectionTop(target), behavior: scrollBehavior() });
+    navigationTimer = window.setTimeout(finishNavigation, 1500);
   }
   function atFooter() {
     var max = document.documentElement.scrollHeight - window.innerHeight;
@@ -57,13 +89,14 @@
   function goFooter() {
     if (!footer) return;
     navigationTarget = sections.length - 1;
-    animationLockUntil = performance.now() + 750;
+    animationLockUntil = performance.now() + 1200;
+    releaseSnap();
     window.clearTimeout(navigationTimer);
     window.scrollTo({
       top: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
-      behavior: reduced.matches ? 'auto' : 'smooth'
+      behavior: scrollBehavior()
     });
-    navigationTimer = window.setTimeout(finishNavigation, 1100);
+    navigationTimer = window.setTimeout(finishNavigation, 1500);
   }
   function normalizeDelta(event) {
     if (event.deltaMode === 1) return event.deltaY * 16;
@@ -81,10 +114,10 @@
       accumulated = 0;
       gestureLocked = false;
     }, 220);
-    if (performance.now() < animationLockUntil) return;
+    if (navigationTarget >= 0 || performance.now() < animationLockUntil) return;
     accumulated += normalizeDelta(event);
-    // 触控板/高分辨率滚轮的单次 delta 很小，阈值降到 8 避免“前几下没反应”
-    if (gestureLocked || Math.abs(accumulated) < 8) return;
+    // 触控板/高分辨率滚轮的单次 delta 很小，阈值降到 4，避免“前几下没反应”
+    if (gestureLocked || Math.abs(accumulated) < 4) return;
     var direction = accumulated > 0 ? 1 : -1;
     accumulated = 0;
     gestureLocked = true;
@@ -136,6 +169,24 @@
     });
   }
 
+  function queueFit() {
+    if (fitFrame) return;
+    fitFrame = window.requestAnimationFrame(function () {
+      fitFrame = 0;
+      fitSections();
+      if (navigationTarget >= 0) return;
+      var index = nearestSection();
+      current = index;
+      var top = sectionTop(index);
+      // 慢网图片/字体加载后节高会变，重新贴回当前节，避免停在半屏。
+      if (Math.abs(window.scrollY - top) > 2) {
+        releaseSnap();
+        window.scrollTo({ top: top, behavior: 'auto' });
+        restoreSnapSoon();
+      }
+    });
+  }
+
   // 触屏：只做整页翻页，不允许节内自由滚动（与滚轮策略一致）
   var touchStartX = 0;
   var touchStartY = 0;
@@ -167,6 +218,7 @@
     var dy = touch.clientY - touchStartY;
     var dx = touch.clientX - touchStartX;
     if (Math.abs(dy) < 30 || Math.abs(dy) <= Math.abs(dx)) return;
+    if (navigationTarget >= 0) return;
     var direction = dy < 0 ? 1 : -1;
     if (direction > 0 && current === sections.length - 1) { goFooter(); return; }
     if (direction < 0 && current === 0) return;
@@ -291,9 +343,17 @@
   window.addEventListener('resize', queueEntrance);
   updateEntrance();
 
-  fitSections();
-  window.addEventListener('resize', fitSections);
-  window.addEventListener('load', fitSections);
+  queueFit();
+  Array.prototype.forEach.call(document.querySelectorAll('main img, main object'), function (el) {
+    // 慢网下图片是逐步解码的：每次加载完成都重新量一次节高并贴回当前节。
+    el.addEventListener('load', queueFit, { passive: true });
+    el.addEventListener('error', queueFit, { passive: true });
+  });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(queueFit).catch(function () {});
+  }
+  window.addEventListener('resize', queueFit);
+  window.addEventListener('load', queueFit);
 
   setSnap(true);
   current = nearestSection();

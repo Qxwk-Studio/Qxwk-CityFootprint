@@ -927,6 +927,11 @@ html.snap-home {
   scroll-padding-top: 68px;
 }
 
+/* 程序化整页滚动期间关闭原生 snap，避免慢网/长任务下和 scrollTo 抢滚动位置 */
+html.snap-home.snap-free {
+  scroll-snap-type: none;
+}
+
 html.snap-home .hero,
 html.snap-home main > .section {
   display: flex;
