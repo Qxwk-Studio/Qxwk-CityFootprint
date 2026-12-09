@@ -85,6 +85,9 @@
     var max = document.documentElement.scrollHeight - window.innerHeight;
     return max > 0 && window.scrollY >= max - 2;
   }
+  function footerVisible() {
+    return !!footer && footer.getBoundingClientRect().top < window.innerHeight - 2;
+  }
 
   function goFooter() {
     if (!footer) return;
@@ -175,6 +178,19 @@
       fitFrame = 0;
       fitSections();
       if (navigationTarget >= 0) return;
+      // 页脚（协议信息）不是 main 里的 section，不能让“贴回当前节”把它顶掉。
+      if (footerVisible()) {
+        current = sections.length - 1;
+        if (atFooter()) {
+          releaseSnap();
+          window.scrollTo({
+            top: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+            behavior: 'auto'
+          });
+          restoreSnapSoon();
+        }
+        return;
+      }
       var index = nearestSection();
       current = index;
       var top = sectionTop(index);
