@@ -14,6 +14,12 @@ enum class Appearance(val value: String) {
     DARK("dark"),
 }
 
+/** 底部导航样式：经典通栏 / 悬浮圆角。 */
+enum class NavStyle(val value: String) {
+    CLASSIC("classic"),
+    FLOATING("floating"),
+}
+
 /**
  * 设备级偏好（外观 / 主题色）。**权威存储在 `app_settings` 表，SharedPreferences 只当启动缓存**。
  *
@@ -26,6 +32,7 @@ object Prefs {
     private const val SP_NAME = "city_footprint"
     private const val SP_APPEARANCE = "appearance"
     private const val SP_ACCENT = "accent_key"
+    private const val SP_NAV_STYLE = "nav_style"
     private const val SP_MIGRATED = "prefs_migrated"
 
     private const val KEY_APPEARANCE = "appearance"
@@ -67,6 +74,7 @@ object Prefs {
 
     @Volatile private var appearanceValue = Appearance.SYSTEM
     @Volatile private var accentValue = ""
+    @Volatile private var navStyleValue = NavStyle.CLASSIC
     @Volatile private var networkValue = false
     @Volatile private var languageValue = ""
     @Volatile private var syncTokenValue = ""
@@ -96,6 +104,8 @@ object Prefs {
         appearanceValue = Appearance.entries.firstOrNull { it.value == sp.getString(SP_APPEARANCE, null) }
             ?: Appearance.SYSTEM
         accentValue = sp.getString(SP_ACCENT, null).orEmpty()
+        navStyleValue = NavStyle.entries.firstOrNull { it.value == sp.getString(SP_NAV_STYLE, null) }
+            ?: NavStyle.CLASSIC
         networkValue = sp.getBoolean(KEY_NETWORK, false)
         languageValue = sp.getString(KEY_LANGUAGE, null).orEmpty()
         syncTokenValue = sp.getString(KEY_SYNC_TOKEN, null).orEmpty()
@@ -148,6 +158,14 @@ object Prefs {
     val appearance: Appearance get() = appearanceValue
 
     val accentKey: String get() = accentValue
+
+    val navStyle: NavStyle get() = navStyleValue
+
+    fun saveNavStyle(context: Context, style: NavStyle) {
+        navStyleValue = style
+        context.applicationContext.getSharedPreferences(SP_NAME, Context.MODE_PRIVATE)
+            .edit().putString(SP_NAV_STYLE, style.value).commit()
+    }
 
     /** 可选「网络」开关：默认关闭，只影响检查更新这类主动联网。 */
     val networkAllowed: Boolean get() = networkValue

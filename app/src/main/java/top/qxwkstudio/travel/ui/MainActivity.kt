@@ -10,13 +10,17 @@ import top.qxwkstudio.travel.ui.trips.CheckinEditActivity
 import top.qxwkstudio.travel.ui.trips.TripEditActivity
 import top.qxwkstudio.travel.ui.trips.TripsSelectionHost
 
+import android.graphics.Color
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.method.LinkMovementMethod
 import android.text.style.URLSpan
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.animation.PathInterpolator
 import android.widget.TextView
 import top.qxwkstudio.travel.ui.common.LocalizedActivity
@@ -62,6 +66,16 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
     /** 进入多选前的顶栏标题，退出时原样还回去。 */
     private var titleBeforeSelection = ""
 
+    private val navIds = intArrayOf(
+        R.id.tab_home,
+        R.id.tab_trips,
+        R.id.tab_map,
+        R.id.tab_achievements,
+        R.id.tab_profile,
+    )
+
+
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 主题色叠层：必须在 setContentView 之前应用，Material 控件（按钮/开关/输入框）的颜色取自主题
@@ -72,11 +86,13 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
         // 必须在 setContentView 之前（见 ui/EdgeToEdge.kt）
         applyEdgeToEdge(b.topBar.root, b.bottomArea, bottomIncludeIme = false)
         setContentView(b.root)
+        applyNavStyle()
 
         b.bottomNav.doOnLayout { pinBottomNavLabels() }
         // 首次进入/进程恢复后也要把药丸摆好（只在用户点选时摆的话，恢复进地图等 tab 会没有滑块）
         b.bottomNav.post { placeNavPill(b.bottomNav.selectedItemId, animate = false) }
         setupNavPill()
+        setupNavDrag()
         setupAddMenu()
         setupSelectionBar()
         showLegalConsentIfNeeded()
@@ -87,6 +103,7 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
             // 落点用回调参数 itemId，不能读 selectedItemId：选中状态比这个回调晚一步更新
             // （时序说明见 1.x 的同一段注释，结论没变）
             placeNavPill(item.itemId, animate = true)
+            tintNavItems(navIds.indexOf(item.itemId).coerceAtLeast(0))
             updateTopMenuIcon(item.itemId)
             true
         }
@@ -98,6 +115,53 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
         }
         updateTopMenuIcon()
     }
+
+    /** 底栏两种形态：经典通栏 / 悬浮圆角。外观切换后 Activity 重建，这里只负责落样式。 */
+    private fun applyNavStyle() {
+        val floating = Prefs.navStyle == top.qxwkstudio.travel.data.NavStyle.FLOATING
+        // 经典导航栏完全保留 XML 默认样式；只有悬浮样式才动布局参数。
+        if (floating) {
+            val nav = binding.bottomNav
+            val sidebar = ContextCompat.getColor(this, R.color.sidebar)
+            binding.bottomArea.setBackgroundColor(Color.TRANSPARENT)
+            binding.bottomBar.setBackgroundColor(Color.TRANSPARENT)
+            binding.navDivider.visibility = View.GONE
+            // 多选功能区不是悬浮胶囊，保留 sidebar 底色，避免透明后按钮悬空
+            binding.multiBar.setBackgroundColor(sidebar)
+            nav.setBackgroundResource(R.drawable.bg_floating_nav)
+            nav.clipToOutline = true
+            nav.outlineProvider = ViewOutlineProvider.BACKGROUND
+            // 与地图页城市弹窗一致：8dp elevation + 背景轮廓阴影
+            nav.elevation = dp(8).toFloat()
+            binding.bottomBar.clipChildren = false
+            binding.bottomArea.clipChildren = false
+            binding.shell.clipChildren = false
+            (nav.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.height = dp(48)
+                lp.setMargins(dp(12), dp(6), dp(12), dp(20))
+                nav.layoutParams = lp
+            }
+            (binding.navTouch.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.setMargins(dp(12), dp(6), dp(12), dp(20))
+                binding.navTouch.layoutParams = lp
+            }
+        }
+        // 经典模式内容区给底栏让位；悬浮模式让内容真正铺到胶囊下面，周边透明才透出页面。
+        fun updateContentPadding() {
+            binding.container.setPadding(
+                0,
+                0,
+                0,
+                if (floating) 0 else binding.bottomArea.height,
+            )
+        }
+        binding.bottomArea.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateContentPadding()
+        }
+        binding.bottomArea.post { updateContentPadding() }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     // ────────────────────────── 右上角「+」 ──────────────────────────
 
@@ -360,10 +424,155 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
      *
      * 药丸只能在代码里 addView：BottomNavigationView 的 XML 子标签另有含义（那是菜单的 <item>）。
      */
+    /** 横向拖动底栏，松手后切到上一/下一 tab；轻点由透明触摸层按坐标换算。 */
+    private fun setupNavDrag() {
+        val nav = binding.bottomNav
+        val touch = binding.navTouch
+        touch.elevation = dp(12).toFloat()
+        touch.bringToFront()
+        // 固定 48dp 只适合悬浮栏；经典栏更高，按实际导航高度补齐触摸范围
+        fun matchTouchHeight() {
+            if (nav.height <= 0) return
+            val lp = touch.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+            if (lp.height != nav.height) {
+                lp.height = nav.height
+                touch.layoutParams = lp
+            }
+        }
+        nav.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> matchTouchHeight() }
+        touch.post { matchTouchHeight() }
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        var downX = 0f
+        var downY = 0f
+        var dragging = false
+        var basePillX = 0f
+        var hoverIndex = navIds.indexOf(nav.selectedItemId).coerceAtLeast(0)
+
+        // 触摸层盖在 BottomNavigationView 上：子 item 不会抢走 MOVE，
+        // 拖拽和轻点都只在这一层处理。
+        touch.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (::navPill.isInitialized) {
+                        navPill.animate().cancel()
+                        basePillX = navPill.x
+                    }
+                    hoverIndex = navIds.indexOf(nav.selectedItemId).coerceAtLeast(0)
+                    tintNavItems(hoverIndex)
+                    downX = event.x
+                    downY = event.y
+                    dragging = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.x - downX
+                    val dy = event.y - downY
+                    if (!dragging && kotlin.math.abs(dx) > slop &&
+                        kotlin.math.abs(dx) > kotlin.math.abs(dy)
+                    ) {
+                        dragging = true
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    if (dragging && ::navPill.isInitialized) {
+                        // 只移动选中胶囊，导航整体不动
+                        val maxX = (nav.width - navPill.width).coerceAtLeast(0).toFloat()
+                        navPill.x = (basePillX + dx).coerceIn(0f, maxX)
+                        // 胶囊当前压住哪个 tab，哪个 tab 就切成选中色
+                        val index = navIndexAt(navPill.x + navPill.width / 2f)
+                        if (index != hoverIndex) {
+                            hoverIndex = index
+                            tintNavItems(index)
+                        }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    view.parent?.requestDisallowInterceptTouchEvent(false)
+                    if (dragging && ::navPill.isInitialized) {
+                        val index = navIndexAt(navPill.x + navPill.width / 2f)
+                        if (nav.selectedItemId != navIds[index]) {
+                            nav.selectedItemId = navIds[index]
+                        } else {
+                            navPill.animate().x(navItemLeft(index)).setDuration(120L).start()
+                        }
+                        tintNavItems(index)
+                    } else {
+                        val index = navIndexAt(event.x)
+                        if (nav.selectedItemId != navIds[index]) {
+                            nav.selectedItemId = navIds[index]
+                        }
+                        tintNavItems(index)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    view.parent?.requestDisallowInterceptTouchEvent(false)
+                    if (::navPill.isInitialized) {
+                        navPill.animate().x(basePillX).setDuration(120L).start()
+                    }
+                    tintNavItems(navIds.indexOf(nav.selectedItemId).coerceAtLeast(0))
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    private fun navItemLeft(index: Int): Float {
+        val view = binding.bottomNav.findViewById<View>(navIds[index]) ?: return 0f
+        val parent = view.parent as? View ?: return view.left.toFloat()
+        return parent.left + view.x
+    }
+
+    private fun navIndexAt(x: Float): Int {
+        var bestIndex = 0
+        var bestDistance = Float.MAX_VALUE
+        navIds.forEachIndexed { index, id ->
+            val item = binding.bottomNav.findViewById<View>(id) ?: return@forEachIndexed
+            val parent = item.parent as? View
+            val left = if (parent != null) parent.left + item.x else item.left.toFloat()
+            val center = left + item.width / 2f
+            val distance = kotlin.math.abs(center - x)
+            if (distance < bestDistance) {
+                bestDistance = distance
+                bestIndex = index
+            }
+        }
+        return bestIndex
+    }
+
+    /** 让胶囊当前覆盖的 tab 立即使用选中色，其他保持未选中色。 */
+    private fun tintNavItems(activeIndex: Int) {
+        val active = ContextCompat.getColor(this, R.color.on_accent)
+        val inactive = ContextCompat.getColor(this, R.color.muted_fg)
+        navIds.forEachIndexed { index, id ->
+            val item = binding.bottomNav.findViewById<View>(id) ?: return@forEachIndexed
+            tintNavItemChildren(item, if (index == activeIndex) active else inactive)
+        }
+    }
+
+    private fun tintNavItemChildren(view: View, color: Int) {
+        when (view) {
+            is android.widget.ImageView -> view.imageTintList =
+                android.content.res.ColorStateList.valueOf(color)
+            is android.widget.TextView -> view.setTextColor(color)
+            is ViewGroup -> for (i in 0 until view.childCount) {
+                tintNavItemChildren(view.getChildAt(i), color)
+            }
+        }
+    }
+
     private fun setupNavPill() {
         val bar = binding.bottomNav
         navPill = View(this)
-        navPill.setBackgroundResource(R.drawable.nav_pill)
+        // 悬浮胶囊的外圆角是 24dp，选中态药丸也保持一致
+        navPill.setBackgroundResource(
+            if (Prefs.navStyle == top.qxwkstudio.travel.data.NavStyle.FLOATING) {
+                R.drawable.nav_pill_floating
+            } else {
+                R.drawable.nav_pill
+            },
+        )
         navPill.isClickable = false
         // 插在 index 0：药丸要画在 item **下面**（直接 addView 会盖住图标与文字）
         bar.addView(navPill, 0, ViewGroup.LayoutParams(0, 0))
