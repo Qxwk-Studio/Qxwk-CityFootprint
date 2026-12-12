@@ -7,4 +7,5 @@
     <string name="map_close">关闭</string>
     <string name="map_loading">正在载入地图…</string>
     <string name="map_failed">底图载入失败（叠加的城市面仍可用）</string>
+    <string name="map_open_checkin">查看打卡详情</string>
 </resources>

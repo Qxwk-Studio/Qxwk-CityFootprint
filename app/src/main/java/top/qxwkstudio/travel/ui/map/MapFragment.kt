@@ -1,6 +1,7 @@
 package top.qxwkstudio.travel.ui.map
 
 import top.qxwkstudio.travel.ui.common.*
+import top.qxwkstudio.travel.ui.trips.CheckinDetailActivity
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -512,6 +513,15 @@ class MapFragment : Fragment() {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(0, dp(10), 0, dp(10))
+            isClickable = true
+            isFocusable = true
+            contentDescription = getString(R.string.map_open_checkin)
+            val outValue = android.util.TypedValue()
+            ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+            setBackgroundResource(outValue.resourceId)
+            setOnClickListener {
+                startActivity(CheckinDetailActivity.intent(ctx, checkin.id))
+            }
         }
         val content = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL

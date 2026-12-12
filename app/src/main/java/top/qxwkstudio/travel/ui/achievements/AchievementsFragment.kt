@@ -134,11 +134,22 @@ class AchievementsFragment : Fragment() {
             evaluated
         }) { result ->
             result.getOrNull()?.let {
+                if (_binding == null) return@runIo
                 states = it
                 seenVersion = version
-                // 四页同时刷新：屏幕外的相邻页不刷，翻过去会看到上一版进度
+                val current = binding.pager.currentItem
                 pages.forEach { (category, list) ->
-                    (list.adapter as AchievementAdapter?)?.submit(rowsFor(category))
+                    val adapter = list.adapter as? AchievementAdapter ?: return@forEach
+                    if (category == current) {
+                        // 当前页先出内容，保证首帧就能看到进度
+                        adapter.submit(rowsFor(category))
+                    } else {
+                        // 屏幕外页延到下一帧，避免首次进入时两页卡片一起 inflate 造成卡顿
+                        list.post {
+                            if (_binding == null || pages[category] !== list) return@post
+                            adapter.submit(rowsFor(category))
+                        }
+                    }
                 }
             }
         }
