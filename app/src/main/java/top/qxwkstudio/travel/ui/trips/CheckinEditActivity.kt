@@ -17,6 +17,7 @@ import android.text.TextWatcher
 import android.view.View
 import android.widget.ArrayAdapter
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import top.qxwkstudio.travel.ui.common.LocalizedActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -272,19 +273,27 @@ class CheckinEditActivity : LocalizedActivity() {
 
     private fun setupDateSpinners() {
         val b = binding
-        b.spinYear.adapter = ArrayAdapter(
+        val yearAdapter = ArrayAdapter(
             this, R.layout.item_spinner_date, years.map { getString(R.string.checkin_year, it) },
-        )
+        ).apply { setDropDownViewResource(R.layout.item_spinner_date_dropdown) }
+        b.spinYear.adapter = yearAdapter
         // 月份第 0 项 = 仅到年份；日第 0 项 = 仅到月份。精度完全由这两项决定，
         // 不再有「记不清了」开关。
-        b.spinMonth.adapter = ArrayAdapter(
+        val monthAdapter = ArrayAdapter(
             this, R.layout.item_spinner_date,
             listOf(getString(R.string.checkin_month_year_only)) + monthLabels(),
-        )
-        b.spinDay.adapter = ArrayAdapter(
+        ).apply { setDropDownViewResource(R.layout.item_spinner_date_dropdown) }
+        b.spinMonth.adapter = monthAdapter
+        val dayAdapter = ArrayAdapter(
             this, R.layout.item_spinner_date,
             listOf(getString(R.string.checkin_day_unknown)) + (1..31).map { dayLabel(it) },
-        )
+        ).apply { setDropDownViewResource(R.layout.item_spinner_date_dropdown) }
+        b.spinDay.adapter = dayAdapter
+        listOf(b.spinYear, b.spinMonth, b.spinDay).forEach { spinner ->
+            spinner.setPopupBackgroundDrawable(ContextCompat.getDrawable(this, R.drawable.bg_dropdown_panel))
+            // 44dp 输入框高度 + 6dp 间距：让下拉列表从日期框下方展开，不压住输入框
+            spinner.setDropDownVerticalOffset(dp(50))
+        }
         val now = Calendar.getInstance()
         b.spinYear.setSelection(years.indexOf(now.get(Calendar.YEAR)).coerceAtLeast(0), false)
         b.spinMonth.setSelection(now.get(Calendar.MONTH) + 1, false)

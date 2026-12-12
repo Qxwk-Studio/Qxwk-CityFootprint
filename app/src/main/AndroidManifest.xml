@@ -73,6 +73,11 @@
             android:exported="false"
             android:parentActivityName=".ui.MainActivity" />
 
+        <activity
+            android:name=".ui.achievements.AchievementDetailActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
         <!-- 行程编辑器：标题 + 时间线事件列表 + 备注；保存时自动派生关联打卡 -->
         <activity
             android:name=".ui.trips.TripEditActivity"

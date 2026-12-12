@@ -18,6 +18,7 @@ import top.qxwkstudio.travel.BuildConfig
 import top.qxwkstudio.travel.CityFootprintApp
 import top.qxwkstudio.travel.R
 import top.qxwkstudio.travel.data.Appearance
+import top.qxwkstudio.travel.data.NavStyle
 import top.qxwkstudio.travel.data.PhotoJanitor
 import top.qxwkstudio.travel.data.DataExport
 import top.qxwkstudio.travel.data.DataImport
@@ -110,9 +111,11 @@ class MineFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        top.qxwkstudio.travel.ui.common.NavInset.apply(view)
         binding.rowName.setOnClickListener { chooseName() }
         binding.rowAppearance.setOnClickListener { chooseAppearance() }
         binding.rowTheme.setOnClickListener { chooseThemeColor() }
+        binding.rowNavStyle.setOnClickListener { chooseNavStyle() }
         binding.rowLanguage.setOnClickListener { chooseLanguage() }
         binding.rowBadge.setOnClickListener { chooseBadgeColor() }
         binding.rowOpenSource.setOnClickListener { showOpenSource() }
@@ -279,6 +282,12 @@ class MineFragment : Fragment() {
     private fun refreshLocal() {
         if (_binding == null) return
         binding.textAppearance.setText(appearanceLabel(Prefs.appearance))
+        binding.textNavStyle.setText(navStyleLabel(Prefs.navStyle))
+    }
+
+    private fun navStyleLabel(style: NavStyle): Int = when (style) {
+        NavStyle.CLASSIC -> R.string.nav_style_classic
+        NavStyle.FLOATING -> R.string.nav_style_floating
     }
 
     private fun appearanceLabel(appearance: Appearance): Int = when (appearance) {
@@ -354,6 +363,21 @@ class MineFragment : Fragment() {
             .setSingleChoiceItems(labels, current) { dialog, which ->
                 dialog.dismiss()
                 Palette.save(requireContext(), presets[which].key)
+                requireActivity().recreate()
+            }
+            .show()
+    }
+
+    private fun chooseNavStyle() {
+        val options = NavStyle.entries
+        val labels = options.map { getString(navStyleLabel(it)) }.toTypedArray()
+        val current = options.indexOf(Prefs.navStyle)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.mine_nav_style_title)
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                dialog.dismiss()
+                if (options[which] == Prefs.navStyle) return@setSingleChoiceItems
+                Prefs.saveNavStyle(requireContext(), options[which])
                 requireActivity().recreate()
             }
             .show()

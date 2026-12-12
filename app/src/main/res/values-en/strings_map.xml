@@ -7,4 +7,5 @@
     <string name="map_close">Close</string>
     <string name="map_loading">Loading map…</string>
     <string name="map_failed">Failed to load basemap (city overlays still available)</string>
+    <string name="map_open_checkin">Open check-in details</string>
 </resources>

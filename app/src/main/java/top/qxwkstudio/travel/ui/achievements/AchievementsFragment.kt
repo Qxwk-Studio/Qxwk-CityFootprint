@@ -134,11 +134,22 @@ class AchievementsFragment : Fragment() {
             evaluated
         }) { result ->
             result.getOrNull()?.let {
+                if (_binding == null) return@runIo
                 states = it
                 seenVersion = version
-                // 四页同时刷新：屏幕外的相邻页不刷，翻过去会看到上一版进度
+                val current = binding.pager.currentItem
                 pages.forEach { (category, list) ->
-                    (list.adapter as AchievementAdapter?)?.submit(rowsFor(category))
+                    val adapter = list.adapter as? AchievementAdapter ?: return@forEach
+                    if (category == current) {
+                        // 当前页先出内容，保证首帧就能看到进度
+                        adapter.submit(rowsFor(category))
+                    } else {
+                        // 屏幕外页延到下一帧，避免首次进入时两页卡片一起 inflate 造成卡顿
+                        list.post {
+                            if (_binding == null || pages[category] !== list) return@post
+                            adapter.submit(rowsFor(category))
+                        }
+                    }
                 }
             }
         }
@@ -339,6 +350,7 @@ class AchievementsFragment : Fragment() {
                 is Achievements.Rule.TripCount -> rule.min
                 else -> null
             }
+            val iconRes = iconFor(row.def.code, row.category)
             if (row.category == 0 && milestone != null) {
                 b.icon.visibility = View.GONE
                 b.textMilestone.visibility = View.VISIBLE
@@ -346,7 +358,7 @@ class AchievementsFragment : Fragment() {
             } else {
                 b.icon.visibility = View.VISIBLE
                 b.textMilestone.visibility = View.GONE
-                b.icon.setImageResource(iconFor(row.def.code, row.category))
+                b.icon.setImageResource(iconRes)
             }
             b.textName.text = localizedName(row.def)
             b.textDesc.text = localizedDesc(row.def)
@@ -367,6 +379,22 @@ class AchievementsFragment : Fragment() {
                 if (state.done) Palette.accent(ctx)
                 else ContextCompat.getColor(ctx, R.color.muted_fg),
             )
+            b.root.isClickable = true
+            b.root.isFocusable = true
+            b.root.setOnClickListener {
+                startActivity(
+                    AchievementDetailActivity.intent(
+                        context = ctx,
+                        code = row.def.code,
+                        done = state.done,
+                        progress = state.progress,
+                        target = state.target,
+                        unlockedAt = state.unlockedAt ?: 0L,
+                        milestone = milestone ?: 0,
+                        iconRes = iconRes,
+                    ),
+                )
+            }
         }
     }
 

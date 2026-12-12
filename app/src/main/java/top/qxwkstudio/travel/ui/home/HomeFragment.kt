@@ -58,6 +58,7 @@ class HomeFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        top.qxwkstudio.travel.ui.common.NavInset.apply(view)
         viewLifecycleOwner.lifecycleScope.launch {
             SyncEvents.events.collect { load() }
         }

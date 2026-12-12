@@ -22,6 +22,8 @@
     <color name="sidebar">#0F172A</color>
     <color name="sidebar_fg">#E2E8F0</color>
     <color name="sidebar_border">#334155</color>
+    <color name="floating_nav_surface">#E61E293B</color>
+    <color name="floating_nav_border">#80334155</color>
 
     <color name="destructive">#F87171</color>
     <color name="window_bg_light">#0F172A</color>
