@@ -92,7 +92,10 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
         // 首次进入/进程恢复后也要把药丸摆好（只在用户点选时摆的话，恢复进地图等 tab 会没有滑块）
         b.bottomNav.post { placeNavPill(b.bottomNav.selectedItemId, animate = false) }
         setupNavPill()
-        setupNavDrag()
+        // 拖拽选择只属于悬浮导航；经典栏保持原生点击、水波纹和可访问性
+        if (Prefs.navStyle == top.qxwkstudio.travel.data.NavStyle.FLOATING) {
+            setupNavDrag()
+        }
         setupAddMenu()
         setupSelectionBar()
         showLegalConsentIfNeeded()
@@ -428,6 +431,7 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
     private fun setupNavDrag() {
         val nav = binding.bottomNav
         val touch = binding.navTouch
+        touch.visibility = View.VISIBLE
         touch.elevation = dp(12).toFloat()
         touch.bringToFront()
         // 固定 48dp 只适合悬浮栏；经典栏更高，按实际导航高度补齐触摸范围

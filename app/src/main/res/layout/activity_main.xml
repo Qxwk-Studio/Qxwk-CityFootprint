@@ -71,7 +71,8 @@
                 <View
                     android:id="@+id/navTouch"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp" />
+                    android:layout_height="48dp"
+                    android:visibility="gone" />
             </FrameLayout>
         </LinearLayout>
 

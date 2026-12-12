@@ -28,7 +28,7 @@
     <color name="sidebar">#FFFFFF</color>
     <color name="sidebar_fg">#0F172A</color>
     <color name="sidebar_border">#E2E8F0</color>
-    <color name="floating_nav_surface">#F2FFFFFF</color>
+    <color name="floating_nav_surface">#E6FFFFFF</color>
     <color name="floating_nav_border">#B3E2E8F0</color>
 
     <!-- ===== 语义色 ===== -->
