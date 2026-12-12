@@ -61,7 +61,6 @@ class AchievementsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        top.qxwkstudio.travel.ui.common.NavInset.apply(view)
         viewLifecycleOwner.lifecycleScope.launch {
             SyncEvents.events.collect { load() }
         }
@@ -198,7 +197,6 @@ class AchievementsFragment : Fragment() {
                 setHasFixedSize(true)
             }
             pages[viewType] = list
-            top.qxwkstudio.travel.ui.common.NavInset.apply(list)
             return PageHolder(list)
         }
 

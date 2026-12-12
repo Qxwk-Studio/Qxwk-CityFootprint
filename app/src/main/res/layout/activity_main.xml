@@ -26,9 +26,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
-        <!-- 底部区域：普通导航栏与「多选功能区」互斥显示，共用同一块 inset 补齐的面板。
-             悬浮模式叠在内容之上，让胶囊周围真正透出页面内容；经典模式由 MainActivity 给
-             container 补底部 padding，视觉上仍与原来的上下分栏一致。 -->
+        <!-- 底部区域叠在内容之上；悬浮模式透明，经典模式给 container 补 padding。 -->
         <LinearLayout
             android:id="@+id/bottomArea"
             style="@style/Widget.App.ShellBand"
@@ -66,15 +64,6 @@
                     app:labelVisibilityMode="labeled"
                     app:menu="@menu/bottom_nav" />
 
-                <!-- 透明触摸层：BottomNavigationView 的子 item 会抢走 MOVE，
-                     拖拽必须在这一层接管；轻点也由它按坐标换算 tab。 -->
-                <View
-                    android:id="@+id/navTouch"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:clickable="true"
-                    android:importantForAccessibility="no"
-                    android:visibility="gone" />
             </FrameLayout>
         </LinearLayout>
 

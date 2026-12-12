@@ -141,19 +141,13 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
             nav.elevation = dp(8).toFloat()
             binding.bottomBar.clipChildren = false
             binding.bottomArea.clipChildren = false
-            binding.shell.clipChildren = false
             (nav.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
                 lp.height = dp(48)
                 lp.setMargins(dp(12), dp(6), dp(12), dp(20))
                 nav.layoutParams = lp
             }
-            (binding.navTouch.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-                lp.setMargins(dp(12), dp(6), dp(12), dp(20))
-                binding.navTouch.layoutParams = lp
-            }
         }
-        // 经典模式内容区给底栏让位；悬浮模式内容铺到胶囊下面，
-        // 由各页滚动容器通过 NavInset 自己补底部空间。
+        // 经典模式给底栏让位；悬浮模式内容铺到胶囊下方，由 NavInset 给滚动区补空间。
         fun updateContentPadding() {
             binding.container.setPadding(
                 0,
@@ -431,108 +425,95 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
      *
      * 药丸只能在代码里 addView：BottomNavigationView 的 XML 子标签另有含义（那是菜单的 <item>）。
      */
-    /** 横向拖动底栏，松手后切到上一/下一 tab；轻点由透明触摸层按坐标换算。 */
+    /** 横向拖动底栏，松手后切到胶囊停下的 tab；轻点保留在 item 自己的触摸范围内。 */
     private fun setupNavDrag() {
         val nav = binding.bottomNav
-        val touch = binding.navTouch
-        touch.visibility = View.VISIBLE
-        touch.elevation = dp(12).toFloat()
-        touch.bringToFront()
-        // 悬浮栏高度可能随字号变化，触摸层跟着导航实际高度走
-        fun matchTouchHeight() {
-            if (nav.height <= 0) return
-            val lp = touch.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-            if (lp.height != nav.height) {
-                lp.height = nav.height
-                touch.layoutParams = lp
-            }
-        }
-        nav.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> matchTouchHeight() }
-        touch.post { matchTouchHeight() }
         val slop = ViewConfiguration.get(this).scaledTouchSlop
-        var downX = 0f
-        var downY = 0f
-        var dragging = false
-        var basePillX = 0f
-        var hoverIndex = navIds.indexOf(nav.selectedItemId).coerceAtLeast(0)
 
-        // 触摸层盖在 BottomNavigationView 上：子 item 不会抢走 MOVE，
-        // 拖拽和轻点都只在这一层处理。
-        touch.setOnTouchListener { view, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    if (::navPill.isInitialized) {
-                        navPill.animate().cancel()
-                        basePillX = navPill.x
-                    }
-                    hoverIndex = navIds.indexOf(nav.selectedItemId).coerceAtLeast(0)
-                    tintNavItems(hoverIndex)
-                    downX = event.x
-                    downY = event.y
-                    dragging = false
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = event.x - downX
-                    val dy = event.y - downY
-                    if (!dragging && kotlin.math.abs(dx) > slop &&
-                        kotlin.math.abs(dx) > kotlin.math.abs(dy)
-                    ) {
-                        dragging = true
-                        view.parent?.requestDisallowInterceptTouchEvent(true)
-                    }
-                    if (dragging && ::navPill.isInitialized) {
-                        // 只移动选中胶囊，导航整体不动；边界与 placeNavPill 同一坐标来源
-                        val minX = navItemLeft(0)
-                        val maxX = navItemLeft(navIds.lastIndex)
-                        navPill.x = (basePillX + dx).coerceIn(minX, maxX)
-                        // 胶囊当前压住哪个 tab，哪个 tab 就切成选中色
-                        val index = navIndexAt(navPill.x + navPill.width / 2f)
-                        if (index != hoverIndex) {
-                            hoverIndex = index
-                            tintNavItems(index)
-                        }
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    view.parent?.requestDisallowInterceptTouchEvent(false)
-                    if (dragging && ::navPill.isInitialized) {
-                        val index = navIndexAt(navPill.x + navPill.width / 2f)
-                        if (nav.selectedItemId != navIds[index]) {
-                            nav.selectedItemId = navIds[index]
-                        } else {
-                            navPill.animate().x(navItemLeft(index)).setDuration(120L).start()
-                        }
-                        tintNavItems(index)
-                    } else {
-                        // 只有真正的轻点才切页；斜向滑动/纵向滑动按取消处理
-                        val moved = kotlin.math.abs(event.x - downX) > slop ||
-                            kotlin.math.abs(event.y - downY) > slop
-                        if (!moved) {
-                            val index = navIndexAt(downX)
-                            if (nav.selectedItemId != navIds[index]) {
-                                nav.selectedItemId = navIds[index]
+        fun installItemTouches() {
+            navIds.forEachIndexed { index, id ->
+                val item = nav.findViewById<View>(id) ?: return@forEachIndexed
+                var downX = 0f
+                var downY = 0f
+                var dragging = false
+                var basePillX = 0f
+                var hoverIndex = index
+
+                item.setOnTouchListener { view, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            if (::navPill.isInitialized) {
+                                navPill.animate().cancel()
+                                basePillX = navPill.x
                             }
-                            tintNavItems(index)
-                        } else if (::navPill.isInitialized) {
-                            navPill.animate().x(basePillX).setDuration(120L).start()
-                            tintNavItems(navIds.indexOf(nav.selectedItemId).coerceAtLeast(0))
+                            hoverIndex = navIds.indexOf(nav.selectedItemId).coerceAtLeast(0)
+                            tintNavItems(hoverIndex)
+                            downX = event.x
+                            downY = event.y
+                            dragging = false
+                            true
                         }
+                        MotionEvent.ACTION_MOVE -> {
+                            val dx = event.x - downX
+                            val dy = event.y - downY
+                            if (!dragging && kotlin.math.abs(dx) > slop &&
+                                kotlin.math.abs(dx) > kotlin.math.abs(dy)
+                            ) {
+                                dragging = true
+                                view.parent?.requestDisallowInterceptTouchEvent(true)
+                            }
+                            if (dragging && ::navPill.isInitialized) {
+                                val minX = navItemLeft(0)
+                                val maxX = navItemLeft(navIds.lastIndex)
+                                navPill.x = (basePillX + dx).coerceIn(minX, maxX)
+                                val hover = navIndexAt(navPill.x + navPill.width / 2f)
+                                if (hover != hoverIndex) {
+                                    hoverIndex = hover
+                                    tintNavItems(hover)
+                                }
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            view.parent?.requestDisallowInterceptTouchEvent(false)
+                            if (dragging && ::navPill.isInitialized) {
+                                val target = navIndexAt(navPill.x + navPill.width / 2f)
+                                if (nav.selectedItemId != navIds[target]) {
+                                    nav.selectedItemId = navIds[target]
+                                } else {
+                                    navPill.animate().x(navItemLeft(target)).setDuration(120L).start()
+                                }
+                                tintNavItems(target)
+                            } else {
+                                val moved = kotlin.math.abs(event.x - downX) > slop ||
+                                    kotlin.math.abs(event.y - downY) > slop
+                                if (!moved) {
+                                    if (nav.selectedItemId != navIds[index]) {
+                                        nav.selectedItemId = navIds[index]
+                                    }
+                                    tintNavItems(index)
+                                } else if (::navPill.isInitialized) {
+                                    navPill.animate().x(basePillX).setDuration(120L).start()
+                                    tintNavItems(navIds.indexOf(nav.selectedItemId).coerceAtLeast(0))
+                                }
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_CANCEL -> {
+                            view.parent?.requestDisallowInterceptTouchEvent(false)
+                            if (::navPill.isInitialized) {
+                                navPill.animate().x(basePillX).setDuration(120L).start()
+                            }
+                            tintNavItems(navIds.indexOf(nav.selectedItemId).coerceAtLeast(0))
+                            true
+                        }
+                        else -> true
                     }
-                    true
                 }
-                MotionEvent.ACTION_CANCEL -> {
-                    view.parent?.requestDisallowInterceptTouchEvent(false)
-                    if (::navPill.isInitialized) {
-                        navPill.animate().x(basePillX).setDuration(120L).start()
-                    }
-                    tintNavItems(navIds.indexOf(nav.selectedItemId).coerceAtLeast(0))
-                    true
-                }
-                else -> true
             }
         }
+
+        nav.doOnLayout { installItemTouches() }
     }
 
     private fun navItemLeft(index: Int): Float {

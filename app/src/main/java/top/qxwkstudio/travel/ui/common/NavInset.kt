@@ -11,21 +11,18 @@ import top.qxwkstudio.travel.data.Prefs
 import java.util.WeakHashMap
 
 /**
- * 悬浮导航是叠在内容上的，页面滚动区需要自己补底部空间，
- * 否则最后一屏会被胶囊永久压住，同时内容仍能滚到胶囊后面。
- *
- * 经典模式由 MainActivity 给 container 统一补 padding，这里不重复处理。
+ * 悬浮导航叠在内容之上时，滚动容器需要自己留出底部空间：
+ * 内容仍可滚到胶囊后面，但最后一项能滚到胶囊上方。
+ * 经典模式由 MainActivity 给 container 统一补 padding，这里不处理。
  */
 object NavInset {
 
     private val bases = WeakHashMap<View, Int>()
     private val marginBases = WeakHashMap<View, Int>()
 
-    fun apply(root: View) {
+    fun apply(root: View, extraDp: Int = 68) {
         if (Prefs.navStyle != NavStyle.FLOATING) return
-        root.post {
-            applyScrollables(root, insetPx(root))
-        }
+        root.post { applyScrollables(root, insetPx(root, extraDp)) }
     }
 
     fun applyBottomMargin(target: View) {
@@ -34,7 +31,7 @@ object NavInset {
             val lp = target.layoutParams as? ViewGroup.MarginLayoutParams ?: return@post
             val base = marginBases[target] ?: lp.bottomMargin
             marginBases[target] = base
-            lp.bottomMargin = base + insetPx(target)
+            lp.bottomMargin = base + insetPx(target, 68)
             target.layoutParams = lp
         }
     }
@@ -57,10 +54,10 @@ object NavInset {
         view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, base + inset)
     }
 
-    private fun insetPx(view: View): Int {
+    private fun insetPx(view: View, extraDp: Int): Int {
         val bottomInset = ViewCompat.getRootWindowInsets(view)
             ?.getInsets(WindowInsetsCompat.Type.systemBars())
             ?.bottom ?: 0
-        return (68 * view.resources.displayMetrics.density).toInt() + bottomInset
+        return (extraDp * view.resources.displayMetrics.density).toInt() + bottomInset
     }
 }

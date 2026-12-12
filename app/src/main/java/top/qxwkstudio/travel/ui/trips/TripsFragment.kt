@@ -143,7 +143,6 @@ class TripsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        top.qxwkstudio.travel.ui.common.NavInset.apply(view)
         viewLifecycleOwner.lifecycleScope.launch {
             SyncEvents.events.collect { load() }
         }
@@ -488,7 +487,6 @@ class TripsFragment : Fragment() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
             }
-            top.qxwkstudio.travel.ui.common.NavInset.apply(scroll)
             val page = Page(scroll, column)
             page.search = searchCard(ctx).also { column.addView(it) }
             pages[segments[viewType]] = page
