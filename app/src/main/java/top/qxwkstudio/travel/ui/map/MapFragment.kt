@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -116,7 +117,7 @@ class MapFragment : Fragment() {
         // 表现为地图只显示一条、上下出现大片底色。
         mapView.setBackgroundColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.map_bg))
         mapView.onCreate(savedInstanceState)
-        binding.btnClose.setOnClickListener { binding.cityCard.visibility = View.GONE }
+        binding.btnClose.setOnClickListener { hideCityPanel() }
         binding.btnLocate.setOnClickListener { locate() }
         load()
     }
@@ -457,7 +458,7 @@ class MapFragment : Fragment() {
         val features = mapLibre.queryRenderedFeatures(point, VISITED_FILL)
         val name = features.firstOrNull()?.getStringProperty("name")
         if (name.isNullOrBlank()) {
-            binding.cityCard.visibility = View.GONE
+            hideCityPanel()
             return false
         }
         showCity(name)
@@ -465,12 +466,46 @@ class MapFragment : Fragment() {
     }
 
     private fun hideCityPanel() {
-        _binding?.cityCard?.visibility = View.GONE
+        val card = _binding?.cityCard ?: return
+        if (card.visibility != View.VISIBLE) return
+        card.animate().cancel()
+        card.animate()
+            .alpha(0f)
+            .translationY(dp(8).toFloat())
+            .setDuration(140L)
+            .setInterpolator(PathInterpolator(0.4f, 0f, 1f, 1f))
+            .withEndAction {
+                // 动画期间又被重新打开时，alpha 已不是 0，不能用旧回调把它藏掉
+                if (card.alpha == 0f) {
+                    card.visibility = View.GONE
+                    card.alpha = 1f
+                    card.translationY = 0f
+                }
+            }
+            .start()
+    }
+
+    private fun showCityPanel() {
+        val card = binding.cityCard
+        card.animate().cancel()
+        if (card.visibility == View.VISIBLE && card.alpha > 0.95f) {
+            card.translationY = 0f
+            return
+        }
+        card.alpha = 0f
+        card.translationY = dp(12).toFloat()
+        card.visibility = View.VISIBLE
+        card.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(180L)
+            .setInterpolator(PathInterpolator(0.2f, 0f, 0f, 1f))
+            .start()
     }
 
     private fun showCity(city: String) {
         val b = binding
-        b.cityCard.visibility = View.VISIBLE
+        showCityPanel()
         b.textCity.tag = city
         b.textCity.text = CityStore.displayName(requireContext(), city)
         b.textCount.setText(R.string.map_loading)

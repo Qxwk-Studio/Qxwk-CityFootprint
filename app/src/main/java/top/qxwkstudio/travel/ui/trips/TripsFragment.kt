@@ -558,6 +558,9 @@ class TripsFragment : Fragment() {
                     },
                 )
             })
+        } else {
+            // 多选时菜单隐藏，但保留同尺寸占位，避免卡片高度跳变
+            header.addView(menuPlaceholder())
         }
         card.addView(header)
 
@@ -659,6 +662,8 @@ class TripsFragment : Fragment() {
                     ),
                 )
             })
+        } else {
+            header.addView(menuPlaceholder())
         }
         card.addView(header)
 
@@ -774,6 +779,10 @@ class TripsFragment : Fragment() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { marginStart = dp(12) }
         }
+    }
+
+    private fun menuPlaceholder(): View = View(requireContext()).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
     }
 
     private fun menuButton(onClick: (View) -> Unit): View =

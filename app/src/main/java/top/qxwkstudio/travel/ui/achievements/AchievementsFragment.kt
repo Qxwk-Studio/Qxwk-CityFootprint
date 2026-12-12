@@ -350,6 +350,7 @@ class AchievementsFragment : Fragment() {
                 is Achievements.Rule.TripCount -> rule.min
                 else -> null
             }
+            val iconRes = iconFor(row.def.code, row.category)
             if (row.category == 0 && milestone != null) {
                 b.icon.visibility = View.GONE
                 b.textMilestone.visibility = View.VISIBLE
@@ -357,7 +358,7 @@ class AchievementsFragment : Fragment() {
             } else {
                 b.icon.visibility = View.VISIBLE
                 b.textMilestone.visibility = View.GONE
-                b.icon.setImageResource(iconFor(row.def.code, row.category))
+                b.icon.setImageResource(iconRes)
             }
             b.textName.text = localizedName(row.def)
             b.textDesc.text = localizedDesc(row.def)
@@ -378,6 +379,22 @@ class AchievementsFragment : Fragment() {
                 if (state.done) Palette.accent(ctx)
                 else ContextCompat.getColor(ctx, R.color.muted_fg),
             )
+            b.root.isClickable = true
+            b.root.isFocusable = true
+            b.root.setOnClickListener {
+                startActivity(
+                    AchievementDetailActivity.intent(
+                        context = ctx,
+                        code = row.def.code,
+                        done = state.done,
+                        progress = state.progress,
+                        target = state.target,
+                        unlockedAt = state.unlockedAt ?: 0L,
+                        milestone = milestone ?: 0,
+                        iconRes = iconRes,
+                    ),
+                )
+            }
         }
     }
 
