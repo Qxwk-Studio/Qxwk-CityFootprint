@@ -72,6 +72,8 @@
                     android:id="@+id/navTouch"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
+                    android:clickable="true"
+                    android:importantForAccessibility="no"
                     android:visibility="gone" />
             </FrameLayout>
         </LinearLayout>

@@ -12,8 +12,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.collect
@@ -37,7 +35,6 @@ import top.qxwkstudio.travel.data.TripRepo
 import top.qxwkstudio.travel.data.CityBoundaries
 import top.qxwkstudio.travel.data.CityStore
 import top.qxwkstudio.travel.data.DataVersion
-import top.qxwkstudio.travel.data.NavStyle
 import top.qxwkstudio.travel.data.Prefs
 import top.qxwkstudio.travel.data.SettingsRepo
 import top.qxwkstudio.travel.data.db.AppDatabase
@@ -122,7 +119,8 @@ class MapFragment : Fragment() {
         mapView.onCreate(savedInstanceState)
         binding.btnClose.setOnClickListener { hideCityPanel() }
         binding.btnLocate.setOnClickListener { locate() }
-        binding.root.post { applyFloatingNavInset() }
+        top.qxwkstudio.travel.ui.common.NavInset.applyBottomMargin(binding.cityCard)
+        top.qxwkstudio.travel.ui.common.NavInset.applyBottomMargin(binding.btnLocate)
         load()
     }
 
@@ -467,23 +465,6 @@ class MapFragment : Fragment() {
         }
         showCity(name)
         return true
-    }
-
-    /**
-     * 悬浮导航叠在内容之上，地图底部的城市面板和定位按钮要让开胶囊和系统手势区。
-     * 经典导航栏本来就不覆盖内容，不需要改 margin。
-     */
-    private fun applyFloatingNavInset() {
-        if (Prefs.navStyle != NavStyle.FLOATING) return
-        val systemBottom = ViewCompat.getRootWindowInsets(binding.root)
-            ?.getInsets(WindowInsetsCompat.Type.systemBars())
-            ?.bottom ?: 0
-        val extra = dp(48 + 6 + 20 + 8) + systemBottom
-        listOf(binding.cityCard, binding.btnLocate).forEach { target ->
-            val lp = target.layoutParams as? ViewGroup.MarginLayoutParams ?: return@forEach
-            lp.bottomMargin = lp.bottomMargin + extra
-            target.layoutParams = lp
-        }
     }
 
     private fun hideCityPanel() {

@@ -111,6 +111,7 @@ class MineFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        top.qxwkstudio.travel.ui.common.NavInset.apply(view)
         binding.rowName.setOnClickListener { chooseName() }
         binding.rowAppearance.setOnClickListener { chooseAppearance() }
         binding.rowTheme.setOnClickListener { chooseThemeColor() }
@@ -375,6 +376,7 @@ class MineFragment : Fragment() {
             .setTitle(R.string.mine_nav_style_title)
             .setSingleChoiceItems(labels, current) { dialog, which ->
                 dialog.dismiss()
+                if (options[which] == Prefs.navStyle) return@setSingleChoiceItems
                 Prefs.saveNavStyle(requireContext(), options[which])
                 requireActivity().recreate()
             }

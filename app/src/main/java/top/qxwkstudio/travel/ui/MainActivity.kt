@@ -60,6 +60,8 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
     /** 上一次算出的药丸落点（底栏坐标系里的 x），见 [placeNavPill]。NaN 保证第一次一定落位。 */
     private var pillTargetX = Float.NaN
 
+
+
     /** 是否处于行程页多选模式：顶栏换返回键、底栏换多选功能区，返回键先退模式再退页面。 */
     private var selectingTrips = false
 
@@ -106,7 +108,7 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
             // 落点用回调参数 itemId，不能读 selectedItemId：选中状态比这个回调晚一步更新
             // （时序说明见 1.x 的同一段注释，结论没变）
             placeNavPill(item.itemId, animate = true)
-            tintNavItems(navIds.indexOf(item.itemId).coerceAtLeast(0))
+            navIds.indexOf(item.itemId).takeIf { it >= 0 }?.let { tintNavItems(it) }
             updateTopMenuIcon(item.itemId)
             true
         }
@@ -132,7 +134,8 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
             // 多选功能区不是悬浮胶囊，保留 sidebar 底色，避免透明后按钮悬空
             binding.multiBar.setBackgroundColor(sidebar)
             nav.setBackgroundResource(R.drawable.bg_floating_nav)
-            nav.clipToOutline = true
+            // 只让背景决定阴影轮廓；不裁剪内容，避免大字号标签被圆角截断
+            nav.clipToOutline = false
             nav.outlineProvider = ViewOutlineProvider.BACKGROUND
             // 与地图页城市弹窗一致：8dp elevation + 背景轮廓阴影
             nav.elevation = dp(8).toFloat()
@@ -149,7 +152,8 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
                 binding.navTouch.layoutParams = lp
             }
         }
-        // 经典模式内容区给底栏让位；悬浮模式让内容真正铺到胶囊下面，周边透明才透出页面。
+        // 经典模式内容区给底栏让位；悬浮模式内容铺到胶囊下面，
+        // 由各页滚动容器通过 NavInset 自己补底部空间。
         fun updateContentPadding() {
             binding.container.setPadding(
                 0,
@@ -434,7 +438,7 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
         touch.visibility = View.VISIBLE
         touch.elevation = dp(12).toFloat()
         touch.bringToFront()
-        // 固定 48dp 只适合悬浮栏；经典栏更高，按实际导航高度补齐触摸范围
+        // 悬浮栏高度可能随字号变化，触摸层跟着导航实际高度走
         fun matchTouchHeight() {
             if (nav.height <= 0) return
             val lp = touch.layoutParams as? ViewGroup.MarginLayoutParams ?: return
@@ -478,9 +482,10 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
                         view.parent?.requestDisallowInterceptTouchEvent(true)
                     }
                     if (dragging && ::navPill.isInitialized) {
-                        // 只移动选中胶囊，导航整体不动
-                        val maxX = (nav.width - navPill.width).coerceAtLeast(0).toFloat()
-                        navPill.x = (basePillX + dx).coerceIn(0f, maxX)
+                        // 只移动选中胶囊，导航整体不动；边界与 placeNavPill 同一坐标来源
+                        val minX = navItemLeft(0)
+                        val maxX = navItemLeft(navIds.lastIndex)
+                        navPill.x = (basePillX + dx).coerceIn(minX, maxX)
                         // 胶囊当前压住哪个 tab，哪个 tab 就切成选中色
                         val index = navIndexAt(navPill.x + navPill.width / 2f)
                         if (index != hoverIndex) {
@@ -501,11 +506,19 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
                         }
                         tintNavItems(index)
                     } else {
-                        val index = navIndexAt(event.x)
-                        if (nav.selectedItemId != navIds[index]) {
-                            nav.selectedItemId = navIds[index]
+                        // 只有真正的轻点才切页；斜向滑动/纵向滑动按取消处理
+                        val moved = kotlin.math.abs(event.x - downX) > slop ||
+                            kotlin.math.abs(event.y - downY) > slop
+                        if (!moved) {
+                            val index = navIndexAt(downX)
+                            if (nav.selectedItemId != navIds[index]) {
+                                nav.selectedItemId = navIds[index]
+                            }
+                            tintNavItems(index)
+                        } else if (::navPill.isInitialized) {
+                            navPill.animate().x(basePillX).setDuration(120L).start()
+                            tintNavItems(navIds.indexOf(nav.selectedItemId).coerceAtLeast(0))
                         }
-                        tintNavItems(index)
                     }
                     true
                 }
@@ -545,8 +558,9 @@ class MainActivity : LocalizedActivity(), TripsSelectionHost {
         return bestIndex
     }
 
-    /** 让胶囊当前覆盖的 tab 立即使用选中色，其他保持未选中色。 */
+    /** 让胶囊当前覆盖的 tab 立即使用选中色，其他保持未选中色；仅悬浮模式。 */
     private fun tintNavItems(activeIndex: Int) {
+        if (Prefs.navStyle != top.qxwkstudio.travel.data.NavStyle.FLOATING) return
         val active = ContextCompat.getColor(this, R.color.on_accent)
         val inactive = ContextCompat.getColor(this, R.color.muted_fg)
         navIds.forEachIndexed { index, id ->
